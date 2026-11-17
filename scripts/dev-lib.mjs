@@ -189,7 +189,10 @@ export function maskUrl(url) {
 export async function pickDatabaseUrl(env) {
   const candidates = await databaseCandidates(env);
   if (candidates.length === 0) requireDatabaseUrl('');
-  if (candidates.length > 1) log('[数据库] 没跑过 db 子命令，先用 ' + candidates[0].source + '（要换口：跑一次 node scripts/dev.mjs db）');
+  // 只有「还没记住过端口、又同时探到好几个」时才提醒：记住过的话，排第一的就是上次跑通的那个。
+  if (candidates.length > 1 && !readDbPort()) {
+    log('[数据库] 没跑过 db 子命令，先用 ' + candidates[0].source + '（要换口：跑一次 node scripts/dev.mjs db）');
+  }
   return candidates[0].url;
 }
 

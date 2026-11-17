@@ -41,6 +41,7 @@ import path from 'node:path';
 import {
   API_HEALTH_URL,
   API_PORT,
+  BACKEND,
   LOG_DIR,
   ROOT,
   WEB,

@@ -58,7 +58,7 @@ export async function stepDb({ seed }) {
   const candidates = await databaseCandidates(env);
   if (candidates.length === 0) requireDatabaseUrl('');
 
-  log('\n== 1/3 建表与迁移 ==');
+  log('\n== 建表与迁移 ==');
   let databaseUrl = '';
   for (const candidate of candidates) {
     if (candidate.port) log('[数据库] 试 ' + candidate.source);
@@ -112,7 +112,7 @@ export async function stepDb({ seed }) {
     log('（跳过种子：加了 --no-seed）');
     return databaseUrl;
   }
-  log('\n== 2/3 灌开发种子（幂等，可反复跑） ==');
+  log('\n== 灌开发种子（幂等，可反复跑） ==');
   run('灌开发种子', 'go', ['run', './cmd/migrate', 'seed'], {
     cwd: BACKEND,
     capture: true,

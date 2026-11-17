@@ -16,6 +16,9 @@ backend/bin/
 .vscode/
 .dsh/
 
+# 本地开发环境的状态目录：编译产物、日志、pid、本机配置（scripts/dev.mjs 用）
+.dev/
+
 # 生成物（PIM 模型快照等）
 docs/model/
 

@@ -9,6 +9,12 @@
   },
   "scripts": {
     "test": "node --test scripts/*.test.mjs",
+    "dev": "node scripts/dev.mjs up",
+    "dev:status": "node scripts/dev.mjs status",
+    "dev:stop": "node scripts/dev.mjs stop",
+    "dev:logs": "node scripts/dev.mjs logs",
+    "dev:db": "node scripts/dev.mjs db",
+    "dev:e2e": "node scripts/dev.mjs e2e",
     "verify:schema": "node scripts/verify-schema.mjs",
     "gen:api:go": "cd api && oapi-codegen -config oapi-codegen-types.yaml openapi.yaml && oapi-codegen -config oapi-codegen-server.yaml openapi.yaml",
     "gen:api:web": "npx --yes orval@8.46.0 --config web/orval.config.ts && node scripts/sort-gen-index.mjs",

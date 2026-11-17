@@ -373,6 +373,29 @@ export async function waitForHttp(url, timeoutMs) {
   }
   return false;
 }
+
+/**
+ * 等 HTTP 应答，同时盯着日志里的**致命行**。
+ *
+ * 为什么不能只等超时：API 连不上库时不会退出，它会一直重试并把 "database unavailable"
+ * 刷进日志——于是端口被它占着、/healthz 永远 503，而本脚本要空等满 90 秒才报一句
+ * 「90 秒内没有应答」。真正的原因（哪个库连不上）一直躺在日志里。
+ *
+ * 所以一看见致命行就当场返回，让调用方停掉进程并报出原因。
+ */
+export async function waitForHttpOrFatal(url, timeoutMs, logPath, fatalPattern) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await httpOk(url)) return { ok: true };
+    if (existsSync(logPath)) {
+      const body = readFileSync(logPath, 'utf8');
+      const line = body.split(/\r?\n/).find((row) => fatalPattern.test(row));
+      if (line) return { ok: false, fatal: line };
+    }
+    await sleep(300);
+  }
+  return { ok: false, fatal: '' };
+}
 // ── 三个阶段 ──────────────────────────────────────────────────────────────
 
 /**
@@ -507,7 +530,25 @@ export async function stepApi({ databaseUrl, env, restart }) {
   run('编译 API', 'go', ['build', '-o', bin, './cmd/api'], { cwd: BACKEND });
 
   const started = startBackground('api', bin, [], { cwd: BACKEND, env: apiEnvironment(databaseUrl, env) });
-  if (!(await waitForHttp(API_HEALTH_URL, API_READY_MS))) {
+  // "database unavailable" 是关键：连不上库时 API 不退出，只是永远 503。
+  const ready = await waitForHttpOrFatal(API_HEALTH_URL, API_READY_MS, started.logPath, /database unavailable/);
+  if (!ready.ok) {
+    killTree(started.pid);
+    rmSync(pidFile('api'), { force: true });
+    if (ready.fatal) {
+      // 日志是 JSON 行，err 字段里的引号带着反斜杠；原样打出来人读着像坏掉了。
+      const reason = ready.fatal
+        .replace(/^.*"err":/, '')
+        .replace(/^\s*"/, '')
+        .replace(/"?\}?\s*$/, '')
+        .replace(/\\"/g, '"');
+      fail(
+        'API 起得来，但连不上库（进程已停掉，不然它会一直占着 ' + API_PORT + ' 刷同一个错）。\n' +
+          '  连的是：' + maskUrl(databaseUrl) + '\n' +
+          '  报错是：' + reason + '\n' +
+          '  处置：换一条连接串写进 .env.local 的 DATABASE_URL；或删掉那一行让脚本重新探测。',
+      );
+    }
     tailLog(started.logPath, 40);
     fail('API 在 ' + API_READY_MS / 1000 + ' 秒内没有应答 ' + API_HEALTH_URL + '（日志见上）');
   }

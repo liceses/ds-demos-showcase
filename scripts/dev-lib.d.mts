@@ -73,16 +73,3 @@ export declare const startBackground: (
   options: { cwd: string; env: Record<string, string | undefined> },
 ) => { pid: number; logPath: string };
 export declare const tailLog: (logPath: string, lines?: number) => void;
-export declare const httpOk: (url: string, timeoutMs?: number) => Promise<boolean>;
-export declare const waitForHttp: (url: string, timeoutMs: number) => Promise<boolean>;
-export declare const stepDb: (options: { seed: boolean }) => Promise<string>;
-export declare const apiEnvironment: (
-  databaseUrl: string,
-  env: Record<string, string>,
-) => Record<string, string | undefined>;
-export declare const stepApi: (options: {
-  databaseUrl: string;
-  env: Record<string, string>;
-  restart: boolean;
-}) => Promise<number>;
-export declare const stepWeb: (options: { restart: boolean }) => Promise<number>;

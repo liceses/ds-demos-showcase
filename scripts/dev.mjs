@@ -58,11 +58,9 @@ import {
   portOwner,
   readPid,
   run,
-  stepApi,
-  stepDb,
-  stepWeb,
   tailLog,
 } from './dev-lib.mjs';
+import { stepApi, stepDb, stepWeb } from './dev-stages.mjs';
 
 // ── 子命令 ────────────────────────────────────────────────────────────────
 

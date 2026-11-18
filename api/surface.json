@@ -12,6 +12,24 @@
         "optional": false
       }
     },
+    "AdminAnnouncementList": {
+      "items": {
+        "type": "[]Announcement",
+        "optional": false
+      },
+      "page": {
+        "type": "int",
+        "optional": false
+      },
+      "pageSize": {
+        "type": "int",
+        "optional": false
+      },
+      "total": {
+        "type": "int",
+        "optional": false
+      }
+    },
     "AdminClassification": {
       "demoCount": {
         "type": "int",
@@ -114,6 +132,66 @@
       "total": {
         "type": "int",
         "optional": false
+      }
+    },
+    "Announcement": {
+      "body": {
+        "type": "string",
+        "optional": false
+      },
+      "createdAt": {
+        "type": "time.Time",
+        "optional": false
+      },
+      "id": {
+        "type": "int64",
+        "optional": false
+      },
+      "publishedAt": {
+        "type": "time.Time",
+        "optional": true
+      },
+      "status": {
+        "type": "string",
+        "optional": false
+      },
+      "title": {
+        "type": "string",
+        "optional": false
+      },
+      "updatedAt": {
+        "type": "time.Time",
+        "optional": false
+      }
+    },
+    "AnnouncementDraftRequest": {
+      "body": {
+        "type": "string",
+        "optional": true
+      },
+      "title": {
+        "type": "string",
+        "optional": false
+      }
+    },
+    "AnnouncementList": {
+      "items": {
+        "type": "[]Announcement",
+        "optional": false
+      }
+    },
+    "AnnouncementUpdateRequest": {
+      "body": {
+        "type": "string",
+        "optional": true
+      },
+      "status": {
+        "type": "string",
+        "optional": true
+      },
+      "title": {
+        "type": "string",
+        "optional": true
       }
     },
     "AuditEntry": {
@@ -2290,6 +2368,21 @@
     ]
   },
   "endpoints": {
+    "GET /api/v1/admin/announcements": {
+      "method": "ListAdminAnnouncements",
+      "pathParams": 0,
+      "params": "ListAdminAnnouncementsParams"
+    },
+    "POST /api/v1/admin/announcements": {
+      "method": "CreateAnnouncement",
+      "pathParams": 0,
+      "params": null
+    },
+    "PATCH /api/v1/admin/announcements/{id}": {
+      "method": "UpdateAnnouncement",
+      "pathParams": 1,
+      "params": null
+    },
     "GET /api/v1/admin/audit": {
       "method": "ListAuditLog",
       "pathParams": 0,
@@ -2408,6 +2501,11 @@
     "POST /api/v1/admin/users/{sub}/status": {
       "method": "SetAdminUserStatus",
       "pathParams": 1,
+      "params": null
+    },
+    "GET /api/v1/announcements": {
+      "method": "ListAnnouncements",
+      "pathParams": 0,
       "params": null
     },
     "POST /api/v1/auth/email-code": {

@@ -37,5 +37,6 @@
   "db/migrations/0026_link_type.sql": "3a126789d1311616e85e965a703a3a751956a56631ad93249b850f3b92007b51",
   "db/migrations/0027_model_alias_composite_pk.sql": "e600e68b69361344d6633802c0c7ce274028c203ed110ba773c8493d3dead431",
   "db/migrations/0028_collections.sql": "57e82e6f11fd48a3e78e54ff2d2c6e1f95884064035b4f0face2a120f81ea991",
-  "db/migrations/0029_notifications.sql": "3fb401f932b47abefcdfce8f97a81d4a81acdb507c89434bafcb82c5b6c89b46"
+  "db/migrations/0029_notifications.sql": "3fb401f932b47abefcdfce8f97a81d4a81acdb507c89434bafcb82c5b6c89b46",
+  "db/migrations/0030_announcements.sql": "b79c842e184fe328a65702f7cb8bad404200e8d47a61690f1ed8b56848f9fe77"
 }

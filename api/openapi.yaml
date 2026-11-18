@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读）、站内通知、精选池，
-    共 75 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读）、站内通知、精选池、站点公告，
+    共 79 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -747,6 +747,189 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: 没有任何管理权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/announcements:
+    get:
+      operationId: listAnnouncements
+      tags: [作品]
+      summary: 站点公告（公开）
+      description: |
+        只出 `published` 的公告，按发布时间倒序，最多 20 条。公告正文不大，
+        所以列表直接带 body——少一次详情请求。
+      responses:
+        '200':
+          description: 公告列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementList'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/announcements:
+    get:
+      operationId: listAdminAnnouncements
+      tags: [治理]
+      summary: 公告（管理端）
+      description: 全部状态的公告，按创建时间倒序。需要 `setting.write`——公告与站点参数同属运营动作。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          description: 只出这个状态；省略表示全部
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: 公告列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminAnnouncementList'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 setting.write
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createAnnouncement
+      tags: [治理]
+      summary: 新建公告
+      description: 新建的是草稿；发布走 PATCH 的 status。
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementDraftRequest'
+      responses:
+        '201':
+          description: 新建的公告（draft）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+        '400':
+          description: 标题为空或过长
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 setting.write
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/announcements/{id}:
+    patch:
+      operationId: updateAnnouncement
+      tags: [治理]
+      summary: 改公告 / 发布 / 撤下
+      description: |
+        状态只允许三条边：`draft → published`、`published → archived`、`archived → published`。
+        「已发的退回草稿」不允许：那会让「它到底发过没有」变成两个答案。
+
+        公告**不写 audit_log**：`audit_entity_types` 里没有登记 announcement，
+        而登记它需要同步 §EN-6 与门禁——那是另一件事，留给它自己的提交。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementUpdateRequest'
+      responses:
+        '200':
+          description: 改完之后的公告
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+        '400':
+          description: 什么字段都没传、标题为空或状态跃迁不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 setting.write
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这条公告
           content:
             application/json:
               schema:
@@ -6385,6 +6568,86 @@ components:
           type: integer
           minimum: 1
           description: 省略时排到末尾；featured=false 时忽略
+
+    Announcement:
+      type: object
+      additionalProperties: false
+      required: [id, title, body, status, publishedAt, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        body:
+          type: string
+        status:
+          type: string
+          description: draft / published / archived
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    AnnouncementList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Announcement'
+
+    AdminAnnouncementList:
+      type: object
+      additionalProperties: false
+      required: [items, page, pageSize, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Announcement'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+
+    AnnouncementDraftRequest:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 5000
+
+    AnnouncementUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 5000
+        status:
+          type: string
+          description: draft / published / archived；只能按允许的边跃迁
 
   securitySchemes:
     sessionCookie:

@@ -316,6 +316,14 @@ type AccountStatusRequest struct {
 	Status string `json:"status"`
 }
 
+// AdminAnnouncementList defines model for AdminAnnouncementList.
+type AdminAnnouncementList struct {
+	Items    []Announcement `json:"items"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"pageSize"`
+	Total    int            `json:"total"`
+}
+
 // AdminClassification defines model for AdminClassification.
 type AdminClassification struct {
 	// DemoCount 引用它的作品数（含未发布的作品？不：与公开可见性一致）
@@ -367,6 +375,39 @@ type AdminUserList struct {
 	Page     int         `json:"page"`
 	PageSize int         `json:"pageSize"`
 	Total    int         `json:"total"`
+}
+
+// Announcement defines model for Announcement.
+type Announcement struct {
+	Body        string     `json:"body"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	Id          int64      `json:"id"`
+	PublishedAt *time.Time `json:"publishedAt"`
+
+	// Status draft / published / archived
+	Status    string    `json:"status"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// AnnouncementDraftRequest defines model for AnnouncementDraftRequest.
+type AnnouncementDraftRequest struct {
+	Body  *string `json:"body,omitempty"`
+	Title string  `json:"title"`
+}
+
+// AnnouncementList defines model for AnnouncementList.
+type AnnouncementList struct {
+	Items []Announcement `json:"items"`
+}
+
+// AnnouncementUpdateRequest defines model for AnnouncementUpdateRequest.
+type AnnouncementUpdateRequest struct {
+	Body *string `json:"body,omitempty"`
+
+	// Status draft / published / archived；只能按允许的边跃迁
+	Status *string `json:"status,omitempty"`
+	Title  *string `json:"title,omitempty"`
 }
 
 // AuditEntry defines model for AuditEntry.
@@ -1853,6 +1894,14 @@ type VerifyEmailResendRequest struct {
 	Email openapi_types.Email `json:"email"`
 }
 
+// ListAdminAnnouncementsParams defines parameters for ListAdminAnnouncements.
+type ListAdminAnnouncementsParams struct {
+	// Status 只出这个状态；省略表示全部
+	Status   *string `form:"status,omitempty" json:"status,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
 // ListAuditLogParams defines parameters for ListAuditLog.
 type ListAuditLogParams struct {
 	// Action 精确匹配审计动作（如 role_set / status_set / review）
@@ -2167,6 +2216,12 @@ type ListRecommendationsParams struct {
 	// Limit 返回条数，越界回 400，不静默截断。
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// CreateAnnouncementJSONRequestBody defines body for CreateAnnouncement for application/json ContentType.
+type CreateAnnouncementJSONRequestBody = AnnouncementDraftRequest
+
+// UpdateAnnouncementJSONRequestBody defines body for UpdateAnnouncement for application/json ContentType.
+type UpdateAnnouncementJSONRequestBody = AnnouncementUpdateRequest
 
 // UpdateAdminClassificationJSONRequestBody defines body for UpdateAdminClassification for application/json ContentType.
 type UpdateAdminClassificationJSONRequestBody = UpdateClassificationRequest

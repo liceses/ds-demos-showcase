@@ -35,6 +35,15 @@
         }
       }
     ],
+    "GET /api/v1/admin/announcements": [
+      {
+        "case": "没有 setting.write 时 403；未登录 401",
+        "test": {
+          "file": "backend/internal/httpapi/announcements_integration_test.go",
+          "name": "TestIntegrationAnnouncementsRequirePermission"
+        }
+      }
+    ],
     "GET /api/v1/admin/audit": [
       {
         "case": "筛选生效：每一行都满足 action 与 entityType",
@@ -167,6 +176,15 @@
         "test": {
           "file": "backend/internal/httpapi/admin_users_integration_test.go",
           "name": "TestIntegrationAdminUsersListAndFilter"
+        }
+      }
+    ],
+    "GET /api/v1/announcements": [
+      {
+        "case": "只出 published；撤下后公开列表为空",
+        "test": {
+          "file": "backend/internal/httpapi/announcements_integration_test.go",
+          "name": "TestIntegrationAnnouncementsLifecycle"
         }
       }
     ],
@@ -398,6 +416,22 @@
         }
       }
     ],
+    "PATCH /api/v1/admin/announcements/{id}": [
+      {
+        "case": "published → draft 400；空 body 400；未知 id 404",
+        "test": {
+          "file": "backend/internal/httpapi/announcements_integration_test.go",
+          "name": "TestIntegrationAnnouncementsLifecycle"
+        }
+      },
+      {
+        "case": "发布写发布时间、撤下后不可见、archived 可再发布",
+        "test": {
+          "file": "backend/internal/httpapi/announcements_integration_test.go",
+          "name": "TestIntegrationAnnouncementsLifecycle"
+        }
+      }
+    ],
     "PATCH /api/v1/admin/classifications/{id}": [
       {
         "case": "什么字段都不传 400；label 为空 400",
@@ -475,6 +509,15 @@
         "test": {
           "file": "backend/internal/httpapi/profile_integration_test.go",
           "name": "TestIntegrationMyProfileUpdate"
+        }
+      }
+    ],
+    "POST /api/v1/admin/announcements": [
+      {
+        "case": "新建的是草稿，发布时间为空",
+        "test": {
+          "file": "backend/internal/httpapi/announcements_integration_test.go",
+          "name": "TestIntegrationAnnouncementsLifecycle"
         }
       }
     ],

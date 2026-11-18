@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读）、站内通知、精选池，
- * 共 75 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读）、站内通知、精选池、站点公告，
+ * 共 79 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -30,6 +30,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AnnouncementList,
   BenchmarkDetail,
   BenchmarkList,
   ClassificationCatalog,
@@ -61,6 +62,57 @@ import type {
   SubmitDemoBody,
   UpdateDemoBody
 } from '../model';
+
+
+export type listAnnouncementsResponse200 = {
+  data: AnnouncementList
+  status: 200
+}
+
+export type listAnnouncementsResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listAnnouncementsResponseSuccess = (listAnnouncementsResponse200) & {
+  headers: Headers;
+};
+export type listAnnouncementsResponseError = (listAnnouncementsResponse503) & {
+  headers: Headers;
+};
+
+export type listAnnouncementsResponse = (listAnnouncementsResponseSuccess | listAnnouncementsResponseError)
+
+export const getListAnnouncementsUrl = () => {
+
+
+
+
+  return `/api/v1/announcements`
+}
+
+/**
+ * 只出 `published` 的公告，按发布时间倒序，最多 20 条。公告正文不大，
+ * 所以列表直接带 body——少一次详情请求。
+ * @summary 站点公告（公开）
+ */
+export const listAnnouncements = async ( options?: RequestInit): Promise<listAnnouncementsResponse> => {
+
+  const res = await fetch(getListAnnouncementsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAnnouncementsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAnnouncementsResponse
+}
 
 
 export type listBenchmarksResponse200 = {

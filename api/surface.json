@@ -928,6 +928,12 @@
         "optional": false
       }
     },
+    "MarkNotificationRequest": {
+      "read": {
+        "type": "bool",
+        "optional": false
+      }
+    },
     "Me": {
       "createdAt": {
         "type": "time.Time",
@@ -1551,6 +1557,58 @@
       },
       "updatedAt": {
         "type": "time.Time",
+        "optional": false
+      }
+    },
+    "Notification": {
+      "body": {
+        "type": "string",
+        "optional": false
+      },
+      "createdAt": {
+        "type": "time.Time",
+        "optional": false
+      },
+      "id": {
+        "type": "int64",
+        "optional": false
+      },
+      "kind": {
+        "type": "string",
+        "optional": false
+      },
+      "linkUrl": {
+        "type": "string",
+        "optional": false
+      },
+      "readAt": {
+        "type": "time.Time",
+        "optional": true
+      },
+      "title": {
+        "type": "string",
+        "optional": false
+      }
+    },
+    "NotificationList": {
+      "items": {
+        "type": "[]Notification",
+        "optional": false
+      },
+      "page": {
+        "type": "int",
+        "optional": false
+      },
+      "pageSize": {
+        "type": "int",
+        "optional": false
+      },
+      "total": {
+        "type": "int",
+        "optional": false
+      },
+      "unreadCount": {
+        "type": "int",
         "optional": false
       }
     },
@@ -2493,6 +2551,21 @@
       "method": "ListMyHistory",
       "pathParams": 0,
       "params": "ListMyHistoryParams"
+    },
+    "GET /api/v1/me/notifications": {
+      "method": "ListMyNotifications",
+      "pathParams": 0,
+      "params": "ListMyNotificationsParams"
+    },
+    "POST /api/v1/me/notifications/read-all": {
+      "method": "MarkAllNotificationsRead",
+      "pathParams": 0,
+      "params": null
+    },
+    "PATCH /api/v1/me/notifications/{id}": {
+      "method": "MarkNotificationRead",
+      "pathParams": 1,
+      "params": null
     },
     "GET /api/v1/me/preferences": {
       "method": "ListMyPreferences",

@@ -314,6 +314,15 @@
         }
       }
     ],
+    "GET /api/v1/me/notifications": [
+      {
+        "case": "未登录 401；未读数是全部未读而不是本页",
+        "test": {
+          "file": "backend/internal/httpapi/notifications_integration_test.go",
+          "name": "TestIntegrationNotificationsListAndRead"
+        }
+      }
+    ],
     "GET /api/v1/me/preferences": [
       {
         "case": "没有会话时 401，不返回默认值当成功",
@@ -409,6 +418,15 @@
         "test": {
           "file": "backend/internal/httpapi/collections_integration_test.go",
           "name": "TestIntegrationCollectionsCRUD"
+        }
+      }
+    ],
+    "PATCH /api/v1/me/notifications/{id}": [
+      {
+        "case": "标已读/未读幂等；别人的通知 404",
+        "test": {
+          "file": "backend/internal/httpapi/notifications_integration_test.go",
+          "name": "TestIntegrationNotificationsIsolationAndAuth"
         }
       }
     ],
@@ -736,6 +754,15 @@
         "test": {
           "file": "backend/internal/httpapi/collections_integration_test.go",
           "name": "TestIntegrationCollectionsCRUD"
+        }
+      }
+    ],
+    "POST /api/v1/me/notifications/read-all": [
+      {
+        "case": "全部已读后未读归零，重复调用仍 204",
+        "test": {
+          "file": "backend/internal/httpapi/notifications_integration_test.go",
+          "name": "TestIntegrationNotificationsListAndRead"
         }
       }
     ],

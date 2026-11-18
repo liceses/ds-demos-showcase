@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读），
- * 共 70 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读）、站内通知，
+ * 共 73 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -38,8 +38,11 @@ import type {
   Error,
   HistoryList,
   ListMyHistoryParams,
+  ListMyNotificationsParams,
   LoginRequest,
+  MarkNotificationRequest,
   Me,
+  NotificationList,
   PasswordResetCodeRequest,
   PasswordResetRequest,
   Preference,
@@ -1385,6 +1388,207 @@ export const listMyHistory = async (params?: ListMyHistoryParams, options?: Requ
 
   const data: listMyHistoryResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as listMyHistoryResponse
+}
+
+
+export type listMyNotificationsResponse200 = {
+  data: NotificationList
+  status: 200
+}
+
+export type listMyNotificationsResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type listMyNotificationsResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listMyNotificationsResponseSuccess = (listMyNotificationsResponse200) & {
+  headers: Headers;
+};
+export type listMyNotificationsResponseError = (listMyNotificationsResponse401 | listMyNotificationsResponse503) & {
+  headers: Headers;
+};
+
+export type listMyNotificationsResponse = (listMyNotificationsResponseSuccess | listMyNotificationsResponseError)
+
+export const getListMyNotificationsUrl = (params?: ListMyNotificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/me/notifications?${stringifiedParams}` : `/api/v1/me/notifications`
+}
+
+/**
+ * 按时间倒序分页；`unreadCount` 是**全部未读数**，不是本页的——「有 3 条未读」这件事
+ * 与翻到第几页无关。
+ *
+ * 清理作业还没写：`notify.retention_days` 的口径先记在迁移注释里，页面上不承诺。
+ * @summary 我的通知
+ */
+export const listMyNotifications = async (params?: ListMyNotificationsParams, options?: RequestInit): Promise<listMyNotificationsResponse> => {
+
+  const res = await fetch(getListMyNotificationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listMyNotificationsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listMyNotificationsResponse
+}
+
+
+export type markAllNotificationsReadResponse204 = {
+  data: void
+  status: 204
+}
+
+export type markAllNotificationsReadResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type markAllNotificationsReadResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type markAllNotificationsReadResponseSuccess = (markAllNotificationsReadResponse204) & {
+  headers: Headers;
+};
+export type markAllNotificationsReadResponseError = (markAllNotificationsReadResponse401 | markAllNotificationsReadResponse503) & {
+  headers: Headers;
+};
+
+export type markAllNotificationsReadResponse = (markAllNotificationsReadResponseSuccess | markAllNotificationsReadResponseError)
+
+export const getMarkAllNotificationsReadUrl = () => {
+
+
+
+
+  return `/api/v1/me/notifications/read-all`
+}
+
+/**
+ * 幂等：没有未读时也返回 204。
+ * @summary 全部标为已读
+ */
+export const markAllNotificationsRead = async ( options?: RequestInit): Promise<markAllNotificationsReadResponse> => {
+
+  const res = await fetch(getMarkAllNotificationsReadUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: markAllNotificationsReadResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as markAllNotificationsReadResponse
+}
+
+
+export type markNotificationReadResponse204 = {
+  data: void
+  status: 204
+}
+
+export type markNotificationReadResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type markNotificationReadResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type markNotificationReadResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type markNotificationReadResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type markNotificationReadResponseSuccess = (markNotificationReadResponse204) & {
+  headers: Headers;
+};
+export type markNotificationReadResponseError = (markNotificationReadResponse400 | markNotificationReadResponse401 | markNotificationReadResponse404 | markNotificationReadResponse503) & {
+  headers: Headers;
+};
+
+export type markNotificationReadResponse = (markNotificationReadResponseSuccess | markNotificationReadResponseError)
+
+export const getMarkNotificationReadUrl = (id: number,) => {
+
+
+
+
+  return `/api/v1/me/notifications/${id}`
+}
+
+/**
+ * `read: true` 写已读时刻，`read: false` 清掉它。幂等：状态已经是目标值也返回 204；
+ * 别人的通知一律 404。
+ * @summary 标一条通知的读 / 未读
+ */
+export const markNotificationRead = async (id: number,
+    markNotificationRequest: MarkNotificationRequest, options?: RequestInit): Promise<markNotificationReadResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getMarkNotificationReadUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(markNotificationRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: markNotificationReadResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as markNotificationReadResponse
 }
 
 

@@ -1041,6 +1041,11 @@ type LoginRequest struct {
 	Password   string `json:"password"`
 }
 
+// MarkNotificationRequest defines model for MarkNotificationRequest.
+type MarkNotificationRequest struct {
+	Read bool `json:"read"`
+}
+
 // Me defines model for Me.
 type Me struct {
 	CreatedAt   time.Time `json:"createdAt"`
@@ -1500,6 +1505,32 @@ type MyDemoSummary struct {
 // MyDemoSummaryModerationState 当前版本的审核态，作者视角给真实值。
 // 与 `lifecycleState` 正交：`published` + `pending` = 复审中的已上线作品。
 type MyDemoSummaryModerationState string
+
+// Notification defines model for Notification.
+type Notification struct {
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        int64     `json:"id"`
+
+	// Kind system / review / announcement
+	Kind string `json:"kind"`
+
+	// LinkUrl 站内路径；空串表示没有可点的目标
+	LinkUrl string     `json:"linkUrl"`
+	ReadAt  *time.Time `json:"readAt"`
+	Title   string     `json:"title"`
+}
+
+// NotificationList defines model for NotificationList.
+type NotificationList struct {
+	Items    []Notification `json:"items"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"pageSize"`
+	Total    int            `json:"total"`
+
+	// UnreadCount 全部未读数，不是本页的
+	UnreadCount int `json:"unreadCount"`
+}
 
 // PasswordResetCodeRequest defines model for PasswordResetCodeRequest.
 type PasswordResetCodeRequest struct {
@@ -2063,6 +2094,12 @@ type ListMyHistoryParams struct {
 	PageSize *int `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
+// ListMyNotificationsParams defines parameters for ListMyNotifications.
+type ListMyNotificationsParams struct {
+	Page     *int `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
 // ListModelsParams defines parameters for ListModels.
 type ListModelsParams struct {
 	// Status 只出这个状态的行。不传表示全部。
@@ -2175,6 +2212,9 @@ type CreateCollectionJSONRequestBody = CreateCollectionRequest
 
 // UpdateCollectionJSONRequestBody defines body for UpdateCollection for application/json ContentType.
 type UpdateCollectionJSONRequestBody = UpdateCollectionRequest
+
+// MarkNotificationReadJSONRequestBody defines body for MarkNotificationRead for application/json ContentType.
+type MarkNotificationReadJSONRequestBody = MarkNotificationRequest
 
 // UpdateMyPreferenceJSONRequestBody defines body for UpdateMyPreference for application/json ContentType.
 type UpdateMyPreferenceJSONRequestBody = UpdatePreferenceRequest

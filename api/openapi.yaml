@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读），
-    共 70 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读）、站内通知，
+    共 73 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -2932,6 +2932,127 @@ paths:
                 $ref: '#/components/schemas/HistoryList'
         '401':
           description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/me/notifications:
+    get:
+      operationId: listMyNotifications
+      tags: [身份]
+      summary: 我的通知
+      description: |
+        按时间倒序分页；`unreadCount` 是**全部未读数**，不是本页的——「有 3 条未读」这件事
+        与翻到第几页无关。
+
+        清理作业还没写：`notify.retention_days` 的口径先记在迁移注释里，页面上不承诺。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: 分页的通知
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/me/notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [身份]
+      summary: 全部标为已读
+      description: 幂等：没有未读时也返回 204。
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: 已全部标记
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/me/notifications/{id}:
+    patch:
+      operationId: markNotificationRead
+      tags: [身份]
+      summary: 标一条通知的读 / 未读
+      description: |
+        `read: true` 写已读时刻，`read: false` 清掉它。幂等：状态已经是目标值也返回 204；
+        别人的通知一律 404。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkNotificationRequest'
+      responses:
+        '204':
+          description: 已更新（或本来就是这个状态）
+        '400':
+          description: 请求体不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这条通知（或不是你的）
           content:
             application/json:
               schema:
@@ -6068,6 +6189,60 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CollectionItem'
+
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [id, kind, title, body, linkUrl, readAt, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          type: string
+          description: system / review / announcement
+        title:
+          type: string
+        body:
+          type: string
+        linkUrl:
+          type: string
+          description: 站内路径；空串表示没有可点的目标
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required: [items, page, pageSize, total, unreadCount]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+        unreadCount:
+          type: integer
+          minimum: 0
+          description: 全部未读数，不是本页的
+
+    MarkNotificationRequest:
+      type: object
+      additionalProperties: false
+      required: [read]
+      properties:
+        read:
+          type: boolean
 
   securitySchemes:
     sessionCookie:

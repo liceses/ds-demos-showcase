@@ -430,6 +430,42 @@
         "optional": false
       }
     },
+    "HistoryEntry": {
+      "coverUrl": {
+        "type": "string",
+        "optional": true
+      },
+      "slug": {
+        "type": "string",
+        "optional": false
+      },
+      "title": {
+        "type": "string",
+        "optional": true
+      },
+      "viewedAt": {
+        "type": "time.Time",
+        "optional": false
+      }
+    },
+    "HistoryList": {
+      "items": {
+        "type": "[]HistoryEntry",
+        "optional": false
+      },
+      "page": {
+        "type": "int",
+        "optional": false
+      },
+      "pageSize": {
+        "type": "int",
+        "optional": false
+      },
+      "total": {
+        "type": "int",
+        "optional": false
+      }
+    },
     "LoginRequest": {
       "emailCode": {
         "type": "string",
@@ -1841,6 +1877,11 @@
       "method": "ListMyDemos",
       "pathParams": 0,
       "params": "ListMyDemosParams"
+    },
+    "GET /api/v1/me/history": {
+      "method": "ListMyHistory",
+      "pathParams": 0,
+      "params": "ListMyHistoryParams"
     },
     "GET /api/v1/me/preferences": {
       "method": "ListMyPreferences",

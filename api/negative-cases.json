@@ -127,6 +127,22 @@
         }
       }
     ],
+    "GET /api/v1/me/history": [
+      {
+        "case": "没有会话时 401，不返回空列表当成功",
+        "test": {
+          "file": "backend/internal/httpapi/history_integration_test.go",
+          "name": "TestIntegrationHistoryRequiresSession"
+        }
+      },
+      {
+        "case": "已下架作品不出现在历史里，但记录行不删",
+        "test": {
+          "file": "backend/internal/httpapi/history_integration_test.go",
+          "name": "TestIntegrationHistoryAggregatesAndHidesInvisible"
+        }
+      }
+    ],
     "GET /api/v1/me/preferences": [
       {
         "case": "没有会话时 401，不返回默认值当成功",

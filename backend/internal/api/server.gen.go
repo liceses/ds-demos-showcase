@@ -131,6 +131,9 @@ type ServerInterface interface {
 	// 我的作品
 	// (GET /api/v1/me/demos)
 	ListMyDemos(w http.ResponseWriter, r *http.Request, params ListMyDemosParams)
+	// 我的浏览历史
+	// (GET /api/v1/me/history)
+	ListMyHistory(w http.ResponseWriter, r *http.Request, params ListMyHistoryParams)
 	// 我的偏好设置
 	// (GET /api/v1/me/preferences)
 	ListMyPreferences(w http.ResponseWriter, r *http.Request)
@@ -398,6 +401,12 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 // 我的作品
 // (GET /api/v1/me/demos)
 func (_ Unimplemented) ListMyDemos(w http.ResponseWriter, r *http.Request, params ListMyDemosParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 我的浏览历史
+// (GET /api/v1/me/history)
+func (_ Unimplemented) ListMyHistory(w http.ResponseWriter, r *http.Request, params ListMyHistoryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1563,6 +1572,47 @@ func (siw *ServerInterfaceWrapper) ListMyDemos(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListMyHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyHistoryParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "page", r.URL.Query(), &params.Page)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "pageSize", r.URL.Query(), &params.PageSize)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyHistory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyPreferences operation middleware
 func (siw *ServerInterfaceWrapper) ListMyPreferences(w http.ResponseWriter, r *http.Request) {
 
@@ -2047,6 +2097,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/me/demos", wrapper.ListMyDemos)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/me/history", wrapper.ListMyHistory)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/me/preferences", wrapper.ListMyPreferences)

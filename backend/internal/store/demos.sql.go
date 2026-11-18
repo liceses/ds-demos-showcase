@@ -176,6 +176,29 @@ func (q *Queries) CountMyDemos(ctx context.Context, arg CountMyDemosParams) (int
 	return count, err
 }
 
+const countMyHistory = `-- name: CountMyHistory :one
+SELECT count(DISTINCT v.demo_id)
+FROM demo_views v
+JOIN demos d ON d.id = v.demo_id
+WHERE v.viewer_key = $1
+  AND d.published_revision_id IS NOT NULL
+  AND d.lifecycle_state = 'published'
+  AND d.deleted_at IS NULL
+  AND d.erased_at IS NULL
+  AND EXISTS (
+      SELECT 1 FROM demo_channels c
+      WHERE c.demo_id = d.id AND c.visibility = 'listed'
+  )
+`
+
+// 与 ListMyHistory 的 WHERE 逐字一致，否则「共 N 条」与翻页会对不上。
+func (q *Queries) CountMyHistory(ctx context.Context, viewerKey string) (int64, error) {
+	row := q.db.QueryRow(ctx, countMyHistory, viewerKey)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countPendingDemosByAuthor = `-- name: CountPendingDemosByAuthor :one
 SELECT count(*)::int
 FROM demos
@@ -1102,6 +1125,25 @@ func (q *Queries) GetDemoGcWindow(ctx context.Context, objectKey string) (GetDem
 	return i, err
 }
 
+const getUserPreferenceValue = `-- name: GetUserPreferenceValue :one
+SELECT value FROM user_preferences
+WHERE account_id = $1 AND key = $2
+`
+
+type GetUserPreferenceValueParams struct {
+	AccountID int64
+	Key       string
+}
+
+// 读一条用户偏好原始值：调用方按 key 的 value_type 自己解。
+// 返回 ErrNoRows 表示「没存过」——那要用注册表默认值，不是 false。
+func (q *Queries) GetUserPreferenceValue(ctx context.Context, arg GetUserPreferenceValueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getUserPreferenceValue, arg.AccountID, arg.Key)
+	var value []byte
+	err := row.Scan(&value)
+	return value, err
+}
+
 const listDemoRevisions = `-- name: ListDemoRevisions :many
 
 SELECT r.rev_no,
@@ -1299,6 +1341,69 @@ func (q *Queries) ListMyDemos(ctx context.Context, arg ListMyDemosParams) ([]Lis
 			&i.ModerationState,
 			&i.DeletedAt,
 			&i.PurgeAfter,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMyHistory = `-- name: ListMyHistory :many
+SELECT d.slug, d.title, d.cover_url, max(v.created_at)::timestamptz AS viewed_at
+FROM demo_views v
+JOIN demos d ON d.id = v.demo_id
+WHERE v.viewer_key = $1
+  AND d.published_revision_id IS NOT NULL
+  AND d.lifecycle_state = 'published'
+  AND d.deleted_at IS NULL
+  AND d.erased_at IS NULL
+  AND EXISTS (
+      SELECT 1 FROM demo_channels c
+      WHERE c.demo_id = d.id AND c.visibility = 'listed'
+  )
+GROUP BY d.id
+ORDER BY max(v.created_at) DESC, d.id DESC
+LIMIT $3 OFFSET $2
+`
+
+type ListMyHistoryParams struct {
+	ViewerKey string
+	RowOffset int32
+	RowLimit  int32
+}
+
+type ListMyHistoryRow struct {
+	Slug     string
+	Title    pgtype.Text
+	CoverUrl pgtype.Text
+	ViewedAt pgtype.Timestamptz
+}
+
+// 按作品聚合的浏览历史：同一件作品只出现一次，时间取最近一次。
+//
+// **只列现在还能打开的作品**（与公开列表同一套可见性条件）：历史里给一条点进去
+// 404 的链接，比不显示更糟。下架/软删/擦除的作品会自然从历史里消失，
+// 但它们的 demo_views 行仍留着——「看过」是事实，只是不该再引导人去点。
+//
+// GROUP BY d.id 之后可以选 d.slug / d.title / d.cover_url：它们函数依赖于主键。
+func (q *Queries) ListMyHistory(ctx context.Context, arg ListMyHistoryParams) ([]ListMyHistoryRow, error) {
+	rows, err := q.db.Query(ctx, listMyHistory, arg.ViewerKey, arg.RowOffset, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMyHistoryRow{}
+	for rows.Next() {
+		var i ListMyHistoryRow
+		if err := rows.Scan(
+			&i.Slug,
+			&i.Title,
+			&i.CoverUrl,
+			&i.ViewedAt,
 		); err != nil {
 			return nil, err
 		}

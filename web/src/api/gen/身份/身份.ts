@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置，
- * 共 49 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史，
+ * 共 50 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -32,6 +32,8 @@
 import type {
   EmailCodeRequest,
   Error,
+  HistoryList,
+  ListMyHistoryParams,
   LoginRequest,
   Me,
   PasswordResetCodeRequest,
@@ -780,6 +782,74 @@ export const getMe = async ( options?: RequestInit): Promise<getMeResponse> => {
 
   const data: getMeResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as getMeResponse
+}
+
+
+export type listMyHistoryResponse200 = {
+  data: HistoryList
+  status: 200
+}
+
+export type listMyHistoryResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type listMyHistoryResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listMyHistoryResponseSuccess = (listMyHistoryResponse200) & {
+  headers: Headers;
+};
+export type listMyHistoryResponseError = (listMyHistoryResponse401 | listMyHistoryResponse503) & {
+  headers: Headers;
+};
+
+export type listMyHistoryResponse = (listMyHistoryResponseSuccess | listMyHistoryResponseError)
+
+export const getListMyHistoryUrl = (params?: ListMyHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/me/history?${stringifiedParams}` : `/api/v1/me/history`
+}
+
+/**
+ * 按**作品**聚合的浏览记录：同一件作品只出现一次，时间取最近一次。
+ *
+ * 只列**现在还能打开**的作品：下架、软删、被擦除、渠道不可见的都不在这里。
+ * 历史里给一条点进去 404 的链接，比不显示更糟。
+ *
+ * 记录本身受 `history.record` 偏好控制：关掉之后新的浏览不再写入，
+ * 已有的记录保留——关掉不是删除。
+ * @summary 我的浏览历史
+ */
+export const listMyHistory = async (params?: ListMyHistoryParams, options?: RequestInit): Promise<listMyHistoryResponse> => {
+
+  const res = await fetch(getListMyHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listMyHistoryResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listMyHistoryResponse
 }
 
 

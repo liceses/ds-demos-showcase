@@ -39,6 +39,12 @@ func (h *Handler) PostDemoView(w http.ResponseWriter, r *http.Request, slug stri
 		accountID = account.ID
 	}
 
+	// 关掉浏览历史之后不再写入新记录（SET-007）：那是「停止记录」，不是删除已有记录。
+	if !h.historyRecordingEnabled(ctx, accountID) {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
 	viewerKey := h.identity.ViewerKey(accountID, clientIP(r))
 	if _, err := h.demos.RecordView(ctx, slug, viewerKey); err != nil {
 		// 计数失败不该影响用户：他来看作品，不是来给统计表添乱的。

@@ -779,6 +779,24 @@ type Healthz struct {
 // HealthzStatus defines model for Healthz.Status.
 type HealthzStatus string
 
+// HistoryEntry defines model for HistoryEntry.
+type HistoryEntry struct {
+	CoverUrl *string `json:"coverUrl"`
+	Slug     string  `json:"slug"`
+	Title    *string `json:"title"`
+
+	// ViewedAt 最近一次浏览的时间（同一作品多次浏览只取最近）
+	ViewedAt time.Time `json:"viewedAt"`
+}
+
+// HistoryList defines model for HistoryList.
+type HistoryList struct {
+	Items    []HistoryEntry `json:"items"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"pageSize"`
+	Total    int            `json:"total"`
+}
+
 // LifecycleState 作品生命周期状态。与标准对象 §ST-2 的可见性档位对应：
 // `draft` / `pending` / `rejected` 对外不可见；`published` 正常可见；
 // `archived` / `removed` 可见但为墓碑态。
@@ -1732,6 +1750,15 @@ type ListMyDemosParams struct {
 
 // ListMyDemosParamsModeration defines parameters for ListMyDemos.
 type ListMyDemosParamsModeration string
+
+// ListMyHistoryParams defines parameters for ListMyHistory.
+type ListMyHistoryParams struct {
+	// Page 页码，从 1 开始
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize 每页条数
+	PageSize *int `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
 
 // ListModelsParams defines parameters for ListModels.
 type ListModelsParams struct {

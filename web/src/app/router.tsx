@@ -2,6 +2,8 @@ import type { ReactElement } from 'react';
 import { Navigate, createBrowserRouter } from 'react-router';
 import { DevRoomPage } from '@/dev-room/DevRoomPage';
 import { AuthorPage } from '@/routes/AuthorPage';
+import { BenchmarkDetailPage } from '@/routes/BenchmarkDetailPage';
+import { BenchmarkListPage } from '@/routes/BenchmarkListPage';
 import { ClassificationPage } from '@/routes/ClassificationPage';
 import { DemoDetailPage } from '@/routes/DemoDetailPage';
 import { ExplorePage } from '@/routes/ExplorePage';
@@ -61,6 +63,8 @@ export const router = createBrowserRouter([
       page('explore', <ExplorePage />),
       page('demos/:slug', <DemoDetailPage />),
       page('demos/:slug/edit', <EditDemoPage />),
+      page('benchmarks', <BenchmarkListPage />),
+      page('benchmarks/:slug', <BenchmarkDetailPage />),
       page('classifications/:dimension/:slug', <ClassificationPage />),
       page('u/:username', <AuthorPage />),
       page('models', <ModelCatalogPage />),

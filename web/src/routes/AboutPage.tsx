@@ -123,6 +123,10 @@ export function AboutPage() {
           <Link className="underline" to="/models">
             模型目录
           </Link>
+          <span className="mx-2 text-gray-400">·</span>
+          <Link className="underline" to="/benchmarks">
+            第三方基准
+          </Link>
         </p>
       </section>
     </section>

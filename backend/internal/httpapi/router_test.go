@@ -50,6 +50,10 @@ func (s *stub) GetBenchmark(_ http.ResponseWriter, _ *http.Request, slug string)
 	s.hits = append(s.hits, "benchmark:"+slug)
 }
 
+func (s *stub) GetAdminInbox(http.ResponseWriter, *http.Request) {
+	s.hits = append(s.hits, "inbox")
+}
+
 func (s *stub) UpdateMyPreference(http.ResponseWriter, *http.Request) {
 	s.hits = append(s.hits, "update-preference")
 }
@@ -234,6 +238,7 @@ func TestRouterUsesContractPaths(t *testing.T) {
 		{http.MethodGet, "/api/v1/me/history", "history"},
 		{http.MethodGet, "/api/v1/benchmarks", "benchmarks"},
 		{http.MethodGet, "/api/v1/benchmarks/mmlu", "benchmark:mmlu"},
+		{http.MethodGet, "/api/v1/admin/inbox", "inbox"},
 		{http.MethodPut, "/api/v1/me/preferences", "update-preference"},
 		{http.MethodPost, "/api/v1/auth/register", "register"},
 		{http.MethodPost, "/api/v1/auth/login", "login"},

@@ -11,6 +11,46 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countOpenReports = `-- name: CountOpenReports :one
+SELECT count(*) FROM reports WHERE status = 'open'
+`
+
+// 「未处理」= status = 'open'。已处置 / 已驳回不算积压。
+func (q *Queries) CountOpenReports(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countOpenReports)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPendingDemoReviews = `-- name: CountPendingDemoReviews :one
+SELECT count(*)
+FROM demos
+WHERE moderation_state = 'pending'
+  AND deleted_at IS NULL
+  AND erased_at IS NULL
+`
+
+// 与 ListPendingDemoReviews 的 WHERE 一致：待审、没软删、没擦除。
+func (q *Queries) CountPendingDemoReviews(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingDemoReviews)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPendingGc = `-- name: CountPendingGc :one
+SELECT count(*) FROM gc_queue
+`
+
+// gc_queue 是后台作业的积压，不是人可以一条条点的队列。
+func (q *Queries) CountPendingGc(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingGc)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteDemoChannel = `-- name: DeleteDemoChannel :execrows
 DELETE FROM demo_channels
 WHERE demo_id = $1 AND channel = $2

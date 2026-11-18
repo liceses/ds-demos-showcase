@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录，
- * 共 52 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱，
+ * 共 53 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -34,6 +34,7 @@ import type {
   DemoChannelRequest,
   DemoChannelResult,
   Error,
+  InboxSummary,
   ListDemoReviewQueueParams,
   ListModelCatalogParams,
   Model,
@@ -51,6 +52,71 @@ import type {
   ReviewQueue,
   ReviewResult
 } from '../model';
+
+
+export type getAdminInboxResponse200 = {
+  data: InboxSummary
+  status: 200
+}
+
+export type getAdminInboxResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type getAdminInboxResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type getAdminInboxResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type getAdminInboxResponseSuccess = (getAdminInboxResponse200) & {
+  headers: Headers;
+};
+export type getAdminInboxResponseError = (getAdminInboxResponse401 | getAdminInboxResponse403 | getAdminInboxResponse503) & {
+  headers: Headers;
+};
+
+export type getAdminInboxResponse = (getAdminInboxResponseSuccess | getAdminInboxResponseError)
+
+export const getGetAdminInboxUrl = () => {
+
+
+
+
+  return `/api/v1/admin/inbox`
+}
+
+/**
+ * 三个队列的**规模**：待审作品、未处理举报、待清理对象（gc_queue）。
+ *
+ * 只给计数，不在这里拼一张混合待办表：三种东西的处理动作完全不同
+ * （裁决 / 处置 / 等后台清理），混在一张表里最后一定要靠前端再拆开。
+ *
+ * 需要 `demo.review` / `report.handle` / `setting.write` 里任意一项。
+ * @summary 管理端待办收件箱
+ */
+export const getAdminInbox = async ( options?: RequestInit): Promise<getAdminInboxResponse> => {
+
+  const res = await fetch(getGetAdminInboxUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAdminInboxResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getAdminInboxResponse
+}
 
 
 export type listDemoChannelsResponse200 = {

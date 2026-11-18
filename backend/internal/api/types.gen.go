@@ -860,6 +860,16 @@ type HistoryList struct {
 	Total    int            `json:"total"`
 }
 
+// InboxSummary defines model for InboxSummary.
+type InboxSummary struct {
+	GeneratedAt time.Time `json:"generatedAt"`
+	OpenReports int       `json:"openReports"`
+
+	// PendingGc gc_queue 里还没清掉的对象数；它是后台作业的积压，不是一个可点的队列
+	PendingGc      int `json:"pendingGc"`
+	PendingReviews int `json:"pendingReviews"`
+}
+
 // LifecycleState 作品生命周期状态。与标准对象 §ST-2 的可见性档位对应：
 // `draft` / `pending` / `rejected` 对外不可见；`published` 正常可见；
 // `archived` / `removed` 可见但为墓碑态。

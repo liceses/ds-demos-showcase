@@ -160,3 +160,18 @@ FROM demo_channels c
 JOIN demos d ON d.id = c.demo_id
 WHERE d.slug = $1 AND d.erased_at IS NULL
 ORDER BY c.channel;
+-- name: CountPendingDemoReviews :one
+-- 与 ListPendingDemoReviews 的 WHERE 一致：待审、没软删、没擦除。
+SELECT count(*)
+FROM demos
+WHERE moderation_state = 'pending'
+  AND deleted_at IS NULL
+  AND erased_at IS NULL;
+
+-- name: CountOpenReports :one
+-- 「未处理」= status = 'open'。已处置 / 已驳回不算积压。
+SELECT count(*) FROM reports WHERE status = 'open';
+
+-- name: CountPendingGc :one
+-- gc_queue 是后台作业的积压，不是人可以一条条点的队列。
+SELECT count(*) FROM gc_queue;

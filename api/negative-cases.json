@@ -17,6 +17,29 @@
         }
       }
     ],
+    "GET /api/v1/admin/inbox": [
+      {
+        "case": "没有会话时 401",
+        "test": {
+          "file": "backend/internal/httpapi/inbox_integration_test.go",
+          "name": "TestIntegrationAdminInboxRequiresPermission"
+        }
+      },
+      {
+        "case": "没有任何管理权限时 403，不返回计数",
+        "test": {
+          "file": "backend/internal/httpapi/inbox_integration_test.go",
+          "name": "TestIntegrationAdminInboxRequiresPermission"
+        }
+      },
+      {
+        "case": "三个队列的计数各自独立（待审 / 未处理举报 / GC 积压）",
+        "test": {
+          "file": "backend/internal/httpapi/inbox_integration_test.go",
+          "name": "TestIntegrationAdminInboxCounts"
+        }
+      }
+    ],
     "GET /api/v1/admin/reviews/demo": [
       {
         "case": "没有 demo.review 权限的用户 403，不返回待审列表",

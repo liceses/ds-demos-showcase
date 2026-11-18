@@ -600,6 +600,24 @@
         "optional": false
       }
     },
+    "InboxSummary": {
+      "generatedAt": {
+        "type": "time.Time",
+        "optional": false
+      },
+      "openReports": {
+        "type": "int",
+        "optional": false
+      },
+      "pendingGc": {
+        "type": "int",
+        "optional": false
+      },
+      "pendingReviews": {
+        "type": "int",
+        "optional": false
+      }
+    },
     "LoginRequest": {
       "emailCode": {
         "type": "string",
@@ -1835,6 +1853,11 @@
     "POST /api/v1/admin/demos/{slug}/publish": {
       "method": "PublishDemo",
       "pathParams": 1,
+      "params": null
+    },
+    "GET /api/v1/admin/inbox": {
+      "method": "GetAdminInbox",
+      "pathParams": 0,
       "params": null
     },
     "GET /api/v1/admin/models/catalog": {

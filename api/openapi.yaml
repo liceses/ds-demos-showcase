@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录，
-    共 52 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱，
+    共 53 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -59,6 +59,46 @@ paths:
                 $ref: '#/components/schemas/Healthz'
         '503':
           description: 站点不可用（核心资料暂不可访问）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/inbox:
+    get:
+      operationId: getAdminInbox
+      tags: [治理]
+      summary: 管理端待办收件箱
+      description: |
+        三个队列的**规模**：待审作品、未处理举报、待清理对象（gc_queue）。
+
+        只给计数，不在这里拼一张混合待办表：三种东西的处理动作完全不同
+        （裁决 / 处置 / 等后台清理），混在一张表里最后一定要靠前端再拆开。
+
+        需要 `demo.review` / `report.handle` / `setting.write` 里任意一项。
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 三个队列的规模
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxSummary'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有任何管理权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
           content:
             application/json:
               schema:
@@ -4788,6 +4828,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BenchmarkScore'
+
+    InboxSummary:
+      type: object
+      additionalProperties: false
+      required: [pendingReviews, openReports, pendingGc, generatedAt]
+      properties:
+        pendingReviews:
+          type: integer
+          minimum: 0
+        openReports:
+          type: integer
+          minimum: 0
+        pendingGc:
+          type: integer
+          minimum: 0
+          description: gc_queue 里还没清掉的对象数；它是后台作业的积压，不是一个可点的队列
+        generatedAt:
+          type: string
+          format: date-time
 
   securitySchemes:
     sessionCookie:

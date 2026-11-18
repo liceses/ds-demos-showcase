@@ -121,6 +121,10 @@ export function ProfileSettingsPage() {
         <Link className="underline" to="/me/demos">
           ← 返回我的作品
         </Link>
+        <span className="mx-2 text-gray-400">·</span>
+        <Link className="underline" to="/me/settings/preferences">
+          偏好设置
+        </Link>
       </p>
 
       <header className="mb-6">

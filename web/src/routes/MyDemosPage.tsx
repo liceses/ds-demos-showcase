@@ -199,6 +199,9 @@ export function MyDemosPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <Link className="text-sm underline" to="/me/history">
+            浏览历史
+          </Link>
           <Link className="text-sm underline" to="/me/settings/profile">
             资料设置
           </Link>

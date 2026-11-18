@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱，
-    共 53 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表，
+    共 54 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -59,6 +59,82 @@ paths:
                 $ref: '#/components/schemas/Healthz'
         '503':
           description: 站点不可用（核心资料暂不可访问）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [治理]
+      summary: 账号列表
+      description: |
+        管理端账号列表：`user.read` 权限。
+
+        `q` 在 username / displayName / 主邮箱上做小写匹配，并转义 LIKE 通配符——
+        否则搜 `%` 会回到全部账号。
+
+        列表里 `email` 可能是 null：主邮箱行缺失的账号仍然要出现在管理端，
+        否则「这个人存在但看不见」比「看得见但没邮箱」更难查。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: 精确匹配；省略表示全部。取值域见标准对象 §ST-1（pending / active / suspended / banned / deleted）
+          schema:
+            type: string
+        - name: role
+          in: query
+          description: 精确匹配；省略表示全部。取值域见标准对象 §ST-1（user / moderator / admin）
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: 分页的账号列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserList'
+        '400':
+          description: 参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 user.read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
           content:
             application/json:
               schema:
@@ -4847,6 +4923,52 @@ components:
         generatedAt:
           type: string
           format: date-time
+
+    AdminUser:
+      type: object
+      additionalProperties: false
+      required: [sub, username, displayName, email, role, status, level, createdAt]
+      properties:
+        sub:
+          type: string
+          description: 对外不可变 ID（26 字符）
+        username:
+          type: string
+          description: 资料行缺失时为空串——账号存在但没资料
+        displayName:
+          type: string
+        email:
+          type: string
+          nullable: true
+          description: 主邮箱；没有主邮箱行时为 null
+        role:
+          type: string
+          description: 取值域见标准对象 §ST-1（user / moderator / admin）
+        status:
+          type: string
+          description: 取值域见标准对象 §ST-1（pending / active / suspended / banned / deleted）
+        level:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminUserList:
+      type: object
+      additionalProperties: false
+      required: [items, page, pageSize, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUser'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
 
   securitySchemes:
     sessionCookie:

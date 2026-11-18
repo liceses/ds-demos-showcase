@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱，
- * 共 53 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表，
+ * 共 54 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -30,11 +30,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AdminUserList,
   DemoChannelList,
   DemoChannelRequest,
   DemoChannelResult,
   Error,
   InboxSummary,
+  ListAdminUsersParams,
   ListDemoReviewQueueParams,
   ListModelCatalogParams,
   Model,
@@ -52,6 +54,84 @@ import type {
   ReviewQueue,
   ReviewResult
 } from '../model';
+
+
+export type listAdminUsersResponse200 = {
+  data: AdminUserList
+  status: 200
+}
+
+export type listAdminUsersResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type listAdminUsersResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type listAdminUsersResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type listAdminUsersResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listAdminUsersResponseSuccess = (listAdminUsersResponse200) & {
+  headers: Headers;
+};
+export type listAdminUsersResponseError = (listAdminUsersResponse400 | listAdminUsersResponse401 | listAdminUsersResponse403 | listAdminUsersResponse503) & {
+  headers: Headers;
+};
+
+export type listAdminUsersResponse = (listAdminUsersResponseSuccess | listAdminUsersResponseError)
+
+export const getListAdminUsersUrl = (params?: ListAdminUsersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/users?${stringifiedParams}` : `/api/v1/admin/users`
+}
+
+/**
+ * 管理端账号列表：`user.read` 权限。
+ *
+ * `q` 在 username / displayName / 主邮箱上做小写匹配，并转义 LIKE 通配符——
+ * 否则搜 `%` 会回到全部账号。
+ *
+ * 列表里 `email` 可能是 null：主邮箱行缺失的账号仍然要出现在管理端，
+ * 否则「这个人存在但看不见」比「看得见但没邮箱」更难查。
+ * @summary 账号列表
+ */
+export const listAdminUsers = async (params?: ListAdminUsersParams, options?: RequestInit): Promise<listAdminUsersResponse> => {
+
+  const res = await fetch(getListAdminUsersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAdminUsersResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAdminUsersResponse
+}
 
 
 export type getAdminInboxResponse200 = {

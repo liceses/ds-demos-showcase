@@ -297,6 +297,36 @@ const (
 // AccountStatus 账号状态取值域，见标准对象 §ST-1
 type AccountStatus string
 
+// AdminUser defines model for AdminUser.
+type AdminUser struct {
+	CreatedAt   time.Time `json:"createdAt"`
+	DisplayName string    `json:"displayName"`
+
+	// Email 主邮箱；没有主邮箱行时为 null
+	Email *string `json:"email"`
+	Level int     `json:"level"`
+
+	// Role 取值域见标准对象 §ST-1（user / moderator / admin）
+	Role string `json:"role"`
+
+	// Status 取值域见标准对象 §ST-1（pending / active / suspended / banned / deleted）
+	Status string `json:"status"`
+
+	// Sub 对外不可变 ID（26 字符）
+	Sub string `json:"sub"`
+
+	// Username 资料行缺失时为空串——账号存在但没资料
+	Username string `json:"username"`
+}
+
+// AdminUserList defines model for AdminUserList.
+type AdminUserList struct {
+	Items    []AdminUser `json:"items"`
+	Page     int         `json:"page"`
+	PageSize int         `json:"pageSize"`
+	Total    int         `json:"total"`
+}
+
 // BenchmarkDetail defines model for BenchmarkDetail.
 type BenchmarkDetail struct {
 	AsOf             *openapi_types.Date `json:"asOf"`
@@ -1624,6 +1654,19 @@ type ListModelCatalogParams struct {
 // ListDemoReviewQueueParams defines parameters for ListDemoReviewQueue.
 type ListDemoReviewQueueParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListAdminUsersParams defines parameters for ListAdminUsers.
+type ListAdminUsersParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Status 精确匹配；省略表示全部。取值域见标准对象 §ST-1（pending / active / suspended / banned / deleted）
+	Status *string `form:"status,omitempty" json:"status,omitempty"`
+
+	// Role 精确匹配；省略表示全部。取值域见标准对象 §ST-1（user / moderator / admin）
+	Role     *string `form:"role,omitempty" json:"role,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
 // ListDemosParams defines parameters for ListDemos.

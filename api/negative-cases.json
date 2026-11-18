@@ -49,6 +49,29 @@
         }
       }
     ],
+    "GET /api/v1/admin/users": [
+      {
+        "case": "没有会话时 401",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_integration_test.go",
+          "name": "TestIntegrationAdminUsersRequiresPermission"
+        }
+      },
+      {
+        "case": "没有 user.read 时 403，不返回账号列表",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_integration_test.go",
+          "name": "TestIntegrationAdminUsersRequiresPermission"
+        }
+      },
+      {
+        "case": "按 q / status 筛选，每行都满足条件；没邮箱的账号仍然列出",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_integration_test.go",
+          "name": "TestIntegrationAdminUsersListAndFilter"
+        }
+      }
+    ],
     "GET /api/v1/benchmarks": [
       {
         "case": "只列 active 基准；没有版本的也列但计数为 0，不伪造分数",

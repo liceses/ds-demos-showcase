@@ -297,6 +297,69 @@ const (
 // AccountStatus 账号状态取值域，见标准对象 §ST-1
 type AccountStatus string
 
+// BenchmarkDetail defines model for BenchmarkDetail.
+type BenchmarkDetail struct {
+	AsOf             *openapi_types.Date `json:"asOf"`
+	Category         string              `json:"category"`
+	Description      string              `json:"description"`
+	HomepageUrl      string              `json:"homepageUrl"`
+	Metrics          []BenchmarkMetric   `json:"metrics"`
+	Name             string              `json:"name"`
+	ParticipantCount *int                `json:"participantCount"`
+	Publisher        string              `json:"publisher"`
+	Scores           []BenchmarkScore    `json:"scores"`
+	Slug             string              `json:"slug"`
+	SourceUrl        *string             `json:"sourceUrl,omitempty"`
+
+	// Version 最新 active 版本；没有版本时为 null
+	Version *string `json:"version"`
+}
+
+// BenchmarkList defines model for BenchmarkList.
+type BenchmarkList struct {
+	Items []BenchmarkSummary `json:"items"`
+}
+
+// BenchmarkMetric defines model for BenchmarkMetric.
+type BenchmarkMetric struct {
+	HigherIsBetter bool   `json:"higherIsBetter"`
+	IsPrimary      bool   `json:"isPrimary"`
+	Key            string `json:"key"`
+	Label          string `json:"label"`
+	Unit           string `json:"unit"`
+}
+
+// BenchmarkScore defines model for BenchmarkScore.
+type BenchmarkScore struct {
+	// ExternalName 榜单上的原始名字（没匹配到站内模型时唯一能显示的东西）
+	ExternalName string `json:"externalName"`
+	ModelName    string `json:"modelName"`
+
+	// ModelSlug 匹配到站内模型时是它的 slug，否则空串
+	ModelSlug string  `json:"modelSlug"`
+	Rank      *int    `json:"rank"`
+	Score     float64 `json:"score"`
+}
+
+// BenchmarkSummary defines model for BenchmarkSummary.
+type BenchmarkSummary struct {
+	// Category 逗号枚举（如 coding,math）；空串按 general 处理
+	Category    string `json:"category"`
+	Description string `json:"description"`
+
+	// LatestVersion 最新 active 版本的版本号；没有版本时为空串
+	LatestVersion string `json:"latestVersion"`
+
+	// ModelCount 有匹配到站内模型的不同模型数
+	ModelCount int    `json:"modelCount"`
+	Name       string `json:"name"`
+	Publisher  string `json:"publisher"`
+	Slug       string `json:"slug"`
+
+	// VersionCount active 版本数
+	VersionCount int `json:"versionCount"`
+}
+
 // Classification defines model for Classification.
 type Classification struct {
 	// Aliases 别名，只有 `subject` 会有（「魔方」有「魔方模拟器」「三阶魔方」）
@@ -1536,7 +1599,7 @@ type VerifyEmailResendRequest struct {
 // ListModelCatalogParams defines parameters for ListModelCatalog.
 type ListModelCatalogParams struct {
 	// Q 按名称 / 上游 id / canonical / 厂商名子串匹配；不传表示不过滤。
-	// `%` / `_` / `\` 按字面匹配（服务端转义），不当作通配符——与作品搜索同一口径。
+	// `%` / `_` / `` 按字面匹配（服务端转义），不当作通配符——与作品搜索同一口径。
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// IncludeDeprecated 是否包含上游已弃用的条目

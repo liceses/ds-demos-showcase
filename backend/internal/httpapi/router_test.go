@@ -42,6 +42,14 @@ func (s *stub) ListMyHistory(_ http.ResponseWriter, _ *http.Request, _ api.ListM
 	s.hits = append(s.hits, "history")
 }
 
+func (s *stub) ListBenchmarks(http.ResponseWriter, *http.Request) {
+	s.hits = append(s.hits, "benchmarks")
+}
+
+func (s *stub) GetBenchmark(_ http.ResponseWriter, _ *http.Request, slug string) {
+	s.hits = append(s.hits, "benchmark:"+slug)
+}
+
 func (s *stub) UpdateMyPreference(http.ResponseWriter, *http.Request) {
 	s.hits = append(s.hits, "update-preference")
 }
@@ -224,6 +232,8 @@ func TestRouterUsesContractPaths(t *testing.T) {
 		{http.MethodPatch, "/api/v1/me/profile", "update-profile"},
 		{http.MethodGet, "/api/v1/me/preferences", "preferences"},
 		{http.MethodGet, "/api/v1/me/history", "history"},
+		{http.MethodGet, "/api/v1/benchmarks", "benchmarks"},
+		{http.MethodGet, "/api/v1/benchmarks/mmlu", "benchmark:mmlu"},
 		{http.MethodPut, "/api/v1/me/preferences", "update-preference"},
 		{http.MethodPost, "/api/v1/auth/register", "register"},
 		{http.MethodPost, "/api/v1/auth/login", "login"},

@@ -26,6 +26,31 @@
         }
       }
     ],
+    "GET /api/v1/benchmarks": [
+      {
+        "case": "只列 active 基准；没有版本的也列但计数为 0，不伪造分数",
+        "test": {
+          "file": "backend/internal/httpapi/benchmarks_integration_test.go",
+          "name": "TestIntegrationBenchmarksListAndDetail"
+        }
+      }
+    ],
+    "GET /api/v1/benchmarks/{slug}": [
+      {
+        "case": "未知基准 404",
+        "test": {
+          "file": "backend/internal/httpapi/benchmarks_integration_test.go",
+          "name": "TestIntegrationBenchmarkNotFound"
+        }
+      },
+      {
+        "case": "没有版本的基准 200 + 空详情，不是 404",
+        "test": {
+          "file": "backend/internal/httpapi/benchmarks_integration_test.go",
+          "name": "TestIntegrationBenchmarksListAndDetail"
+        }
+      }
+    ],
     "GET /api/v1/classifications": [
       {
         "case": "分类目录不可用时回 503 而不是 500，也不泄漏内部错误文本",

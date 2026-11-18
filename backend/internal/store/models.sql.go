@@ -163,6 +163,37 @@ func (q *Queries) FindModelByName(ctx context.Context, name string) (int64, erro
 	return id, err
 }
 
+const getBenchmarkBySlug = `-- name: GetBenchmarkBySlug :one
+SELECT id, slug, name, publisher, category, description, homepage_url
+FROM benchmarks
+WHERE slug = $1 AND status = 'active'
+`
+
+type GetBenchmarkBySlugRow struct {
+	ID          int64
+	Slug        string
+	Name        string
+	Publisher   string
+	Category    string
+	Description string
+	HomepageUrl string
+}
+
+func (q *Queries) GetBenchmarkBySlug(ctx context.Context, slug string) (GetBenchmarkBySlugRow, error) {
+	row := q.db.QueryRow(ctx, getBenchmarkBySlug, slug)
+	var i GetBenchmarkBySlugRow
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.Publisher,
+		&i.Category,
+		&i.Description,
+		&i.HomepageUrl,
+	)
+	return i, err
+}
+
 const getCatalogItem = `-- name: GetCatalogItem :one
 SELECT id,
        source,
@@ -250,6 +281,36 @@ func (q *Queries) GetCatalogItem(ctx context.Context, arg GetCatalogItemParams) 
 		&i.ModalitiesIn,
 		&i.ModalitiesOut,
 		&i.Description,
+	)
+	return i, err
+}
+
+const getLatestBenchmarkVersion = `-- name: GetLatestBenchmarkVersion :one
+SELECT id, version, as_of, participant_count, source_url
+FROM benchmark_versions
+WHERE benchmark_id = $1 AND status = 'active'
+ORDER BY as_of DESC, id DESC
+LIMIT 1
+`
+
+type GetLatestBenchmarkVersionRow struct {
+	ID               int64
+	Version          string
+	AsOf             pgtype.Date
+	ParticipantCount pgtype.Int8
+	SourceUrl        string
+}
+
+// 最新一个 active 版本。没有版本时返回 ErrNoRows，由 handler 决定给空详情还是 404。
+func (q *Queries) GetLatestBenchmarkVersion(ctx context.Context, benchmarkID int64) (GetLatestBenchmarkVersionRow, error) {
+	row := q.db.QueryRow(ctx, getLatestBenchmarkVersion, benchmarkID)
+	var i GetLatestBenchmarkVersionRow
+	err := row.Scan(
+		&i.ID,
+		&i.Version,
+		&i.AsOf,
+		&i.ParticipantCount,
+		&i.SourceUrl,
 	)
 	return i, err
 }
@@ -601,6 +662,152 @@ type InsertRevisionModelParams struct {
 func (q *Queries) InsertRevisionModel(ctx context.Context, arg InsertRevisionModelParams) error {
 	_, err := q.db.Exec(ctx, insertRevisionModel, arg.RevisionID, arg.ModelID)
 	return err
+}
+
+const listBenchmarkMetrics = `-- name: ListBenchmarkMetrics :many
+SELECT key, label, unit, higher_is_better, is_primary
+FROM benchmark_metrics
+WHERE version_id = $1
+ORDER BY is_primary DESC, sort, key
+`
+
+type ListBenchmarkMetricsRow struct {
+	Key            string
+	Label          string
+	Unit           string
+	HigherIsBetter bool
+	IsPrimary      bool
+}
+
+func (q *Queries) ListBenchmarkMetrics(ctx context.Context, versionID int64) ([]ListBenchmarkMetricsRow, error) {
+	rows, err := q.db.Query(ctx, listBenchmarkMetrics, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBenchmarkMetricsRow{}
+	for rows.Next() {
+		var i ListBenchmarkMetricsRow
+		if err := rows.Scan(
+			&i.Key,
+			&i.Label,
+			&i.Unit,
+			&i.HigherIsBetter,
+			&i.IsPrimary,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBenchmarkScores = `-- name: ListBenchmarkScores :many
+SELECT bs.rank, bs.raw_score, bs.external_name,
+       COALESCE(m.slug, '')::text AS model_slug,
+       COALESCE(m.name, '')::text AS model_name
+FROM benchmark_scores bs
+JOIN benchmark_metrics bm ON bm.id = bs.metric_id
+LEFT JOIN models m ON m.id = bs.model_id
+WHERE bm.version_id = $1 AND bm.is_primary
+ORDER BY bs.rank NULLS LAST, bs.raw_score DESC
+`
+
+type ListBenchmarkScoresRow struct {
+	Rank         pgtype.Int4
+	RawScore     float64
+	ExternalName string
+	ModelSlug    string
+	ModelName    string
+}
+
+// 名次表只取 primary 指标：一张榜单可能有多个指标，但「第几次」只对主指标成立。
+func (q *Queries) ListBenchmarkScores(ctx context.Context, versionID int64) ([]ListBenchmarkScoresRow, error) {
+	rows, err := q.db.Query(ctx, listBenchmarkScores, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBenchmarkScoresRow{}
+	for rows.Next() {
+		var i ListBenchmarkScoresRow
+		if err := rows.Scan(
+			&i.Rank,
+			&i.RawScore,
+			&i.ExternalName,
+			&i.ModelSlug,
+			&i.ModelName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBenchmarks = `-- name: ListBenchmarks :many
+SELECT b.slug, b.name, b.publisher, b.category, b.description,
+       (SELECT count(*) FROM benchmark_versions v
+         WHERE v.benchmark_id = b.id AND v.status = 'active')::bigint AS version_count,
+       (SELECT count(DISTINCT bs.model_id)
+          FROM benchmark_scores bs
+          JOIN benchmark_metrics bm ON bm.id = bs.metric_id
+          JOIN benchmark_versions v2 ON v2.id = bm.version_id
+         WHERE v2.benchmark_id = b.id AND bs.model_id IS NOT NULL)::bigint AS model_count,
+       COALESCE((SELECT v3.version FROM benchmark_versions v3
+                  WHERE v3.benchmark_id = b.id AND v3.status = 'active'
+                  ORDER BY v3.as_of DESC, v3.id DESC LIMIT 1), '')::text AS latest_version
+FROM benchmarks b
+WHERE b.status = 'active'
+ORDER BY b.category, b.name
+`
+
+type ListBenchmarksRow struct {
+	Slug          string
+	Name          string
+	Publisher     string
+	Category      string
+	Description   string
+	VersionCount  int64
+	ModelCount    int64
+	LatestVersion string
+}
+
+// 基准目录：只列 active 的基准，没有版本或没有匹配到模型的也列出来（计数为 0 就是证据）。
+// 不在这里算「综合分」：归一化方案在模型域里还是待定项，先如实给出每张榜有什么。
+func (q *Queries) ListBenchmarks(ctx context.Context) ([]ListBenchmarksRow, error) {
+	rows, err := q.db.Query(ctx, listBenchmarks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBenchmarksRow{}
+	for rows.Next() {
+		var i ListBenchmarksRow
+		if err := rows.Scan(
+			&i.Slug,
+			&i.Name,
+			&i.Publisher,
+			&i.Category,
+			&i.Description,
+			&i.VersionCount,
+			&i.ModelCount,
+			&i.LatestVersion,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCatalogItems = `-- name: ListCatalogItems :many

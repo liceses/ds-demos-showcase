@@ -1,5 +1,139 @@
 {
   "models": {
+    "BenchmarkDetail": {
+      "asOf": {
+        "type": "openapi_types.Date",
+        "optional": true
+      },
+      "category": {
+        "type": "string",
+        "optional": false
+      },
+      "description": {
+        "type": "string",
+        "optional": false
+      },
+      "homepageUrl": {
+        "type": "string",
+        "optional": false
+      },
+      "metrics": {
+        "type": "[]BenchmarkMetric",
+        "optional": false
+      },
+      "name": {
+        "type": "string",
+        "optional": false
+      },
+      "participantCount": {
+        "type": "int",
+        "optional": true
+      },
+      "publisher": {
+        "type": "string",
+        "optional": false
+      },
+      "scores": {
+        "type": "[]BenchmarkScore",
+        "optional": false
+      },
+      "slug": {
+        "type": "string",
+        "optional": false
+      },
+      "sourceUrl": {
+        "type": "string",
+        "optional": true
+      },
+      "version": {
+        "type": "string",
+        "optional": true
+      }
+    },
+    "BenchmarkList": {
+      "items": {
+        "type": "[]BenchmarkSummary",
+        "optional": false
+      }
+    },
+    "BenchmarkMetric": {
+      "higherIsBetter": {
+        "type": "bool",
+        "optional": false
+      },
+      "isPrimary": {
+        "type": "bool",
+        "optional": false
+      },
+      "key": {
+        "type": "string",
+        "optional": false
+      },
+      "label": {
+        "type": "string",
+        "optional": false
+      },
+      "unit": {
+        "type": "string",
+        "optional": false
+      }
+    },
+    "BenchmarkScore": {
+      "externalName": {
+        "type": "string",
+        "optional": false
+      },
+      "modelName": {
+        "type": "string",
+        "optional": false
+      },
+      "modelSlug": {
+        "type": "string",
+        "optional": false
+      },
+      "rank": {
+        "type": "int",
+        "optional": true
+      },
+      "score": {
+        "type": "float64",
+        "optional": false
+      }
+    },
+    "BenchmarkSummary": {
+      "category": {
+        "type": "string",
+        "optional": false
+      },
+      "description": {
+        "type": "string",
+        "optional": false
+      },
+      "latestVersion": {
+        "type": "string",
+        "optional": false
+      },
+      "modelCount": {
+        "type": "int",
+        "optional": false
+      },
+      "name": {
+        "type": "string",
+        "optional": false
+      },
+      "publisher": {
+        "type": "string",
+        "optional": false
+      },
+      "slug": {
+        "type": "string",
+        "optional": false
+      },
+      "versionCount": {
+        "type": "int",
+        "optional": false
+      }
+    },
     "Classification": {
       "aliases": {
         "type": "[]string",
@@ -1781,6 +1915,16 @@
     "POST /api/v1/auth/verify-email/resend": {
       "method": "PostAuthVerifyEmailResend",
       "pathParams": 0,
+      "params": null
+    },
+    "GET /api/v1/benchmarks": {
+      "method": "ListBenchmarks",
+      "pathParams": 0,
+      "params": null
+    },
+    "GET /api/v1/benchmarks/{slug}": {
+      "method": "GetBenchmark",
+      "pathParams": 1,
       "params": null
     },
     "GET /api/v1/classifications": {

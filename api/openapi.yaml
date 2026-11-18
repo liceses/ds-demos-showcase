@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史，
-    共 50 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录，
+    共 52 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -59,6 +59,65 @@ paths:
                 $ref: '#/components/schemas/Healthz'
         '503':
           description: 站点不可用（核心资料暂不可访问）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/benchmarks:
+    get:
+      operationId: listBenchmarks
+      tags: [作品]
+      summary: 第三方基准目录
+      description: |
+        模型域 §5.3 的读取侧。只列`status = 'active'` 的基准；没有版本或没有分数的
+        基准也会出现（`versionCount` / `modelCount` 为 0 就是证据），
+        但不会伪造分数。
+
+        **不合并成「综合分」**：三个口径的置信度差得远，归一化方案在模型域里还是待定项。
+      responses:
+        '200':
+          description: 基准列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BenchmarkList'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/benchmarks/{slug}:
+    get:
+      operationId: getBenchmark
+      tags: [作品]
+      summary: 单个基准
+      description: |
+        取**最新一个 active 版本**的 primary 指标与名次。不是 primary 的指标留在
+        `metrics` 里说明这张榜还量了什么，但不参与名次表。
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 基准详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BenchmarkDetail'
+        '404':
+          description: 没有这个基准（或已退役）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
           content:
             application/json:
               schema:
@@ -2531,7 +2590,7 @@ paths:
           schema: { type: string, maxLength: 100 }
           description: |
             按名称 / 上游 id / canonical / 厂商名子串匹配；不传表示不过滤。
-            `%` / `_` / `\` 按字面匹配（服务端转义），不当作通配符——与作品搜索同一口径。
+            `%` / `_` / `` 按字面匹配（服务端转义），不当作通配符——与作品搜索同一口径。
         - name: includeDeprecated
           in: query
           schema: { type: boolean, default: false }
@@ -4616,6 +4675,119 @@ components:
           type: integer
         total:
           type: integer
+
+    BenchmarkSummary:
+      type: object
+      additionalProperties: false
+      required: [slug, name, publisher, category, description, versionCount, modelCount, latestVersion]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        publisher:
+          type: string
+        category:
+          type: string
+          description: 逗号枚举（如 coding,math）；空串按 general 处理
+        description:
+          type: string
+        versionCount:
+          type: integer
+          minimum: 0
+          description: active 版本数
+        modelCount:
+          type: integer
+          minimum: 0
+          description: 有匹配到站内模型的不同模型数
+        latestVersion:
+          type: string
+          description: 最新 active 版本的版本号；没有版本时为空串
+
+    BenchmarkList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BenchmarkSummary'
+
+    BenchmarkMetric:
+      type: object
+      additionalProperties: false
+      required: [key, label, unit, higherIsBetter, isPrimary]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        unit:
+          type: string
+        higherIsBetter:
+          type: boolean
+        isPrimary:
+          type: boolean
+
+    BenchmarkScore:
+      type: object
+      additionalProperties: false
+      required: [rank, score, modelSlug, modelName, externalName]
+      properties:
+        rank:
+          type: integer
+          nullable: true
+        score:
+          type: number
+          format: double
+        modelSlug:
+          type: string
+          description: 匹配到站内模型时是它的 slug，否则空串
+        modelName:
+          type: string
+        externalName:
+          type: string
+          description: 榜单上的原始名字（没匹配到站内模型时唯一能显示的东西）
+
+    BenchmarkDetail:
+      type: object
+      additionalProperties: false
+      required: [slug, name, publisher, category, description, homepageUrl, version, asOf, metrics, scores]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        publisher:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        homepageUrl:
+          type: string
+        version:
+          type: string
+          nullable: true
+          description: 最新 active 版本；没有版本时为 null
+        asOf:
+          type: string
+          format: date
+          nullable: true
+        participantCount:
+          type: integer
+          nullable: true
+        sourceUrl:
+          type: string
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/BenchmarkMetric'
+        scores:
+          type: array
+          items:
+            $ref: '#/components/schemas/BenchmarkScore'
 
   securitySchemes:
     sessionCookie:

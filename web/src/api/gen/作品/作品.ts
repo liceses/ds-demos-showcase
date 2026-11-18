@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史，
- * 共 50 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录，
+ * 共 52 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -30,6 +30,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  BenchmarkDetail,
+  BenchmarkList,
   ClassificationCatalog,
   DemoDeleteRequest,
   DemoDeleteResult,
@@ -59,6 +61,116 @@ import type {
   SubmitDemoBody,
   UpdateDemoBody
 } from '../model';
+
+
+export type listBenchmarksResponse200 = {
+  data: BenchmarkList
+  status: 200
+}
+
+export type listBenchmarksResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listBenchmarksResponseSuccess = (listBenchmarksResponse200) & {
+  headers: Headers;
+};
+export type listBenchmarksResponseError = (listBenchmarksResponse503) & {
+  headers: Headers;
+};
+
+export type listBenchmarksResponse = (listBenchmarksResponseSuccess | listBenchmarksResponseError)
+
+export const getListBenchmarksUrl = () => {
+
+
+
+
+  return `/api/v1/benchmarks`
+}
+
+/**
+ * 模型域 §5.3 的读取侧。只列`status = 'active'` 的基准；没有版本或没有分数的
+ * 基准也会出现（`versionCount` / `modelCount` 为 0 就是证据），
+ * 但不会伪造分数。
+ *
+ * **不合并成「综合分」**：三个口径的置信度差得远，归一化方案在模型域里还是待定项。
+ * @summary 第三方基准目录
+ */
+export const listBenchmarks = async ( options?: RequestInit): Promise<listBenchmarksResponse> => {
+
+  const res = await fetch(getListBenchmarksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listBenchmarksResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listBenchmarksResponse
+}
+
+
+export type getBenchmarkResponse200 = {
+  data: BenchmarkDetail
+  status: 200
+}
+
+export type getBenchmarkResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type getBenchmarkResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type getBenchmarkResponseSuccess = (getBenchmarkResponse200) & {
+  headers: Headers;
+};
+export type getBenchmarkResponseError = (getBenchmarkResponse404 | getBenchmarkResponse503) & {
+  headers: Headers;
+};
+
+export type getBenchmarkResponse = (getBenchmarkResponseSuccess | getBenchmarkResponseError)
+
+export const getGetBenchmarkUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/benchmarks/${slug}`
+}
+
+/**
+ * 取**最新一个 active 版本**的 primary 指标与名次。不是 primary 的指标留在
+ * `metrics` 里说明这张榜还量了什么，但不参与名次表。
+ * @summary 单个基准
+ */
+export const getBenchmark = async (slug: string, options?: RequestInit): Promise<getBenchmarkResponse> => {
+
+  const res = await fetch(getGetBenchmarkUrl(slug),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getBenchmarkResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getBenchmarkResponse
+}
 
 
 export type listClassificationsResponse200 = {

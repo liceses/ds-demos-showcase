@@ -89,6 +89,13 @@ export function AppLayout() {
       <main className={styles.main}>
         <Outlet />
       </main>
+      {/* 页脚只放一条路：`/about` 在信息架构里的导航位置就是页脚。
+          不在这里堆链接——一级入口在顶栏，页脚再列一遍只会让两边都要维护。 */}
+      <footer className="mx-auto w-full max-w-6xl px-6 py-6 text-xs text-gray-500 dark:text-gray-400">
+        <Link to="/about" className="hover:underline">
+          关于本站
+        </Link>
+      </footer>
     </div>
   );
 }

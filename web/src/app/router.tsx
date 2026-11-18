@@ -12,6 +12,7 @@ import { RegisterPage } from '@/routes/RegisterPage';
 import { PasswordResetPage } from '@/routes/PasswordResetPage';
 import { VerifyEmailPage } from '@/routes/VerifyEmailPage';
 import { SubmitPage } from '@/routes/SubmitPage';
+import { AboutPage } from '@/routes/AboutPage';
 import { AdminModelsPage } from '@/routes/AdminModelsPage';
 import { ModelCatalogPage } from '@/routes/ModelCatalogPage';
 import { ModelPage } from '@/routes/ModelPage';
@@ -72,6 +73,7 @@ export const router = createBrowserRouter([
       // 站外链接与老书签不该因为改名而 404。
       page('my/demos', <Navigate to="/me/demos" replace />),
       page('admin/reviews', <AdminReviewPage />),
+      page('about', <AboutPage />),
       page('admin/models', <AdminModelsPage />),
       page('*', <NotFoundPage />),
     ],

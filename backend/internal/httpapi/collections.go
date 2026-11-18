@@ -150,6 +150,29 @@ func (h *Handler) CreateCollection(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, collectionOfGet(row))
 }
 
+func (h *Handler) GetMyCollection(w http.ResponseWriter, r *http.Request, id int64) {
+	if h.identity == nil || h.queries == nil {
+		unavailable(w, errors.New("database not configured"))
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
+	defer cancel()
+	account, ok := h.requireSession(ctx, w, r)
+	if !ok {
+		return
+	}
+	row, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: account.ID})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeError(w, http.StatusNotFound, api.NotFound, "没有这个收藏夹")
+			return
+		}
+		unavailable(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, collectionOfGet(row))
+}
+
 func (h *Handler) UpdateCollection(w http.ResponseWriter, r *http.Request, id int64) {
 	if h.identity == nil || h.queries == nil {
 		unavailable(w, errors.New("database not configured"))

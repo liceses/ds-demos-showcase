@@ -2459,6 +2459,11 @@
       "pathParams": 1,
       "params": null
     },
+    "GET /api/v1/me/collections/{id}": {
+      "method": "GetMyCollection",
+      "pathParams": 1,
+      "params": null
+    },
     "PATCH /api/v1/me/collections/{id}": {
       "method": "UpdateCollection",
       "pathParams": 1,

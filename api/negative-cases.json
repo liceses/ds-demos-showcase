@@ -1244,6 +1244,15 @@
           "name": "TestIntegrationPreferencesDefaultsAndUpdate"
         }
       }
+    ],
+    "GET /api/v1/me/collections/{id}": [
+      {
+        "case": "别人的收藏夹返回 404，不区分不存在与不是你的",
+        "test": {
+          "file": "backend/internal/httpapi/collections_integration_test.go",
+          "name": "TestIntegrationCollectionsDefaultAndIsolation"
+        }
+      }
     ]
   },
   "outsideContract": {

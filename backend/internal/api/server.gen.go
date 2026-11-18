@@ -173,6 +173,9 @@ type ServerInterface interface {
 	// 删收藏夹
 	// (DELETE /api/v1/me/collections/{id})
 	DeleteCollection(w http.ResponseWriter, r *http.Request, id int64)
+	// 单个收藏夹
+	// (GET /api/v1/me/collections/{id})
+	GetMyCollection(w http.ResponseWriter, r *http.Request, id int64)
 	// 改收藏夹
 	// (PATCH /api/v1/me/collections/{id})
 	UpdateCollection(w http.ResponseWriter, r *http.Request, id int64)
@@ -542,6 +545,12 @@ func (_ Unimplemented) CreateCollection(w http.ResponseWriter, r *http.Request) 
 // 删收藏夹
 // (DELETE /api/v1/me/collections/{id})
 func (_ Unimplemented) DeleteCollection(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 单个收藏夹
+// (GET /api/v1/me/collections/{id})
+func (_ Unimplemented) GetMyCollection(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2162,6 +2171,37 @@ func (siw *ServerInterfaceWrapper) DeleteCollection(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyCollection operation middleware
+func (siw *ServerInterfaceWrapper) GetMyCollection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyCollection(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UpdateCollection operation middleware
 func (siw *ServerInterfaceWrapper) UpdateCollection(w http.ResponseWriter, r *http.Request) {
 
@@ -2936,6 +2976,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/me/collections/{id}", wrapper.DeleteCollection)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/me/collections/{id}", wrapper.GetMyCollection)
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/me/collections/{id}", wrapper.UpdateCollection)

@@ -93,6 +93,9 @@ func (s *stub) UpdateAdminClassification(_ http.ResponseWriter, _ *http.Request,
 func (s *stub) ListMyCollections(http.ResponseWriter, *http.Request) {
 	s.hits = append(s.hits, "collections")
 }
+func (s *stub) GetMyCollection(_ http.ResponseWriter, _ *http.Request, id int64) {
+	s.hits = append(s.hits, "collection-get:"+strconv.FormatInt(id, 10))
+}
 func (s *stub) CreateCollection(http.ResponseWriter, *http.Request) {
 	s.hits = append(s.hits, "collection-create")
 }
@@ -308,6 +311,7 @@ func TestRouterUsesContractPaths(t *testing.T) {
 		{http.MethodPatch, "/api/v1/admin/classifications/7", "classification:7"},
 		{http.MethodGet, "/api/v1/me/collections", "collections"},
 		{http.MethodPost, "/api/v1/me/collections", "collection-create"},
+		{http.MethodGet, "/api/v1/me/collections/5", "collection-get:5"},
 		{http.MethodPatch, "/api/v1/me/collections/5", "collection-update:5"},
 		{http.MethodDelete, "/api/v1/me/collections/5", "collection-delete:5"},
 		{http.MethodGet, "/api/v1/me/collections/5/items", "collection-items:5"},

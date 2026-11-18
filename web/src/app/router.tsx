@@ -21,6 +21,7 @@ import { SubmitPage } from '@/routes/SubmitPage';
 import { AboutPage } from '@/routes/AboutPage';
 import { AdminAuditDetailPage } from '@/routes/AdminAuditDetailPage';
 import { AdminAuditPage } from '@/routes/AdminAuditPage';
+import { AdminClassificationsPage } from '@/routes/AdminClassificationsPage';
 import { AdminInboxPage } from '@/routes/AdminInboxPage';
 import { AdminModelsPage } from '@/routes/AdminModelsPage';
 import { ModelCatalogPage } from '@/routes/ModelCatalogPage';
@@ -91,6 +92,7 @@ export const router = createBrowserRouter([
       page('my/demos', <Navigate to="/me/demos" replace />),
       page('admin', <Navigate to="/admin/inbox" replace />),
       page('admin/inbox', <AdminInboxPage />),
+      page('admin/classifications', <AdminClassificationsPage />),
       page('admin/audit', <AdminAuditPage />),
       page('admin/audit/:id', <AdminAuditDetailPage />),
       page('admin/users', <AdminUsersPage />),

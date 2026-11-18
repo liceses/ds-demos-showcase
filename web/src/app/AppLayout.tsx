@@ -77,6 +77,9 @@ export function AppLayout() {
                   <Link to="/admin/audit" className="text-sm underline">
                     审计
                   </Link>
+                  <Link to="/admin/classifications" className="text-sm underline">
+                    分类
+                  </Link>
                   <Link to="/admin/settings" className="text-sm underline">
                     设置
                   </Link>

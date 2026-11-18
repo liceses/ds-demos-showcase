@@ -202,6 +202,9 @@ export function MyDemosPage() {
           <Link className="text-sm underline" to="/me/collections">
             收藏夹
           </Link>
+          <Link className="text-sm underline" to="/me/notifications">
+            通知
+          </Link>
           <Link className="text-sm underline" to="/me/history">
             浏览历史
           </Link>

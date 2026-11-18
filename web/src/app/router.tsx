@@ -14,6 +14,7 @@ import { DemosPage } from '@/routes/DemosPage';
 import { HomePage } from '@/routes/HomePage';
 import { LoginPage } from '@/routes/LoginPage';
 import { RegisterPage } from '@/routes/RegisterPage';
+import { NotificationsPage } from '@/routes/NotificationsPage';
 import { PasswordResetPage } from '@/routes/PasswordResetPage';
 import { HistoryPage } from '@/routes/HistoryPage';
 import { PreferencesPage } from '@/routes/PreferencesPage';
@@ -89,6 +90,7 @@ export const router = createBrowserRouter([
       page('me/settings/profile', <ProfileSettingsPage />),
       page('me/settings/preferences', <PreferencesPage />),
       page('me/history', <HistoryPage />),
+      page('me/notifications', <NotificationsPage />),
       page('me/collections', <CollectionsPage />),
       page('me/collections/:id', <CollectionDetailPage />),
       // 旧路径留一版重定向（信息架构 §6.3 的退场条件写在那里）：

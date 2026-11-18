@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
 import { Skeleton } from '@/components/ui';
-import { listClassifications, listDemos, listModels } from '@/api';
+import { listAnnouncements, listClassifications, listDemos, listModels } from '@/api';
 
 /**
  * 关于本站（信息架构 §4.1 的 `/about`）。
@@ -34,6 +34,12 @@ async function countModels(): Promise<number> {
   return response.data.items.length;
 }
 
+async function fetchAnnouncements() {
+  const response = await listAnnouncements();
+  if (response.status !== 200) throw new Error(`公告读取失败（HTTP ${response.status}）`);
+  return response.data.items.slice(0, 3);
+}
+
 async function countClassifications(): Promise<number> {
   const response = await listClassifications();
   if (response.status !== 200) throw new Error(`分类数读取失败（HTTP ${response.status}）`);
@@ -55,6 +61,11 @@ export function AboutPage() {
     queryKey: ['about', 'classifications'],
     queryFn: countClassifications,
     staleTime: 5 * 60 * 1000,
+  });
+  const announcements = useQuery({
+    queryKey: ['about', 'announcements'],
+    queryFn: fetchAnnouncements,
+    staleTime: 60 * 1000,
   });
 
   return (
@@ -88,6 +99,37 @@ export function AboutPage() {
           数字跟着列表实时走，没有单独的统计接口；作者数与访问量暂无公开端点，所以不列。
         </p>
       </section>
+
+      {announcements.data && announcements.data.length > 0 ? (
+        <section className="mt-8" aria-labelledby="about-announcements">
+          <h2 id="about-announcements" className="text-lg font-semibold">
+            站点公告
+          </h2>
+          <ul className="mt-3 list-none space-y-3 p-0">
+            {announcements.data.map((item) => (
+              <li key={item.id}>
+                <p className="text-sm font-medium">{item.title}</p>
+                {item.publishedAt ? (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {new Date(item.publishedAt).toLocaleDateString('zh-CN')}
+                  </p>
+                ) : null}
+                {item.body ? (
+                  <p className="mt-1 text-sm whitespace-pre-line text-gray-700 dark:text-gray-300">
+                    {item.body}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {announcements.isError ? (
+        <p className="mt-8 text-xs text-gray-500 dark:text-gray-400">
+          公告暂时读不到，其余内容不受影响。
+        </p>
+      ) : null}
 
       <section className="mt-8" aria-labelledby="about-rules">
         <h2 id="about-rules" className="text-lg font-semibold">

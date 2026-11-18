@@ -83,6 +83,9 @@ export function AppLayout() {
                   <Link to="/admin/featured" className="text-sm underline">
                     精选
                   </Link>
+                  <Link to="/admin/announcements" className="text-sm underline">
+                    公告
+                  </Link>
                   <Link to="/admin/settings" className="text-sm underline">
                     设置
                   </Link>

@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { listClassifications, listDemos, listModels } from '@/api';
+import { listAnnouncements, listClassifications, listDemos, listModels } from '@/api';
 import { AboutPage } from './AboutPage';
 
 vi.mock('@/api', () => ({
   listDemos: vi.fn(),
   listModels: vi.fn(),
   listClassifications: vi.fn(),
+  listAnnouncements: vi.fn(),
 }));
 
 function renderPage() {
@@ -28,6 +29,7 @@ beforeEach(() => {
     data: { items: [], page: 1, pageSize: 1, total: 26 },
   } as never);
   vi.mocked(listModels).mockResolvedValue({ status: 200, data: { items: [{}, {}, {}] } } as never);
+  vi.mocked(listAnnouncements).mockResolvedValue({ status: 200, data: { items: [] } } as never);
   vi.mocked(listClassifications).mockResolvedValue({
     status: 200,
     data: { dimensions: [], items: Array.from({ length: 92 }, () => ({})) },

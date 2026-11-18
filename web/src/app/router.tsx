@@ -23,6 +23,7 @@ import { VerifyEmailPage } from '@/routes/VerifyEmailPage';
 import { SubmitPage } from '@/routes/SubmitPage';
 import { AboutPage } from '@/routes/AboutPage';
 import { AdminAuditDetailPage } from '@/routes/AdminAuditDetailPage';
+import { AdminAnnouncementsPage } from '@/routes/AdminAnnouncementsPage';
 import { AdminAuditPage } from '@/routes/AdminAuditPage';
 import { AdminClassificationsPage } from '@/routes/AdminClassificationsPage';
 import { AdminFeaturedPage } from '@/routes/AdminFeaturedPage';
@@ -100,6 +101,7 @@ export const router = createBrowserRouter([
       page('admin', <Navigate to="/admin/inbox" replace />),
       page('admin/inbox', <AdminInboxPage />),
       page('admin/classifications', <AdminClassificationsPage />),
+      page('admin/announcements', <AdminAnnouncementsPage />),
       page('admin/featured', <AdminFeaturedPage />),
       page('admin/audit', <AdminAuditPage />),
       page('admin/audit/:id', <AdminAuditDetailPage />),

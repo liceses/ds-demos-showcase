@@ -64,6 +64,108 @@
         "optional": false
       }
     },
+    "AuditEntry": {
+      "action": {
+        "type": "string",
+        "optional": false
+      },
+      "actorId": {
+        "type": "int64",
+        "optional": true
+      },
+      "actorRole": {
+        "type": "string",
+        "optional": false
+      },
+      "actorType": {
+        "type": "string",
+        "optional": false
+      },
+      "createdAt": {
+        "type": "time.Time",
+        "optional": false
+      },
+      "entityId": {
+        "type": "int64",
+        "optional": false
+      },
+      "entityType": {
+        "type": "string",
+        "optional": false
+      },
+      "id": {
+        "type": "int64",
+        "optional": false
+      },
+      "reason": {
+        "type": "string",
+        "optional": false
+      }
+    },
+    "AuditEntryDetail": {
+      "action": {
+        "type": "string",
+        "optional": false
+      },
+      "actorId": {
+        "type": "int64",
+        "optional": true
+      },
+      "actorRole": {
+        "type": "string",
+        "optional": false
+      },
+      "actorType": {
+        "type": "string",
+        "optional": false
+      },
+      "after": {
+        "type": "interface{}",
+        "optional": false
+      },
+      "before": {
+        "type": "interface{}",
+        "optional": false
+      },
+      "createdAt": {
+        "type": "time.Time",
+        "optional": false
+      },
+      "entityId": {
+        "type": "int64",
+        "optional": false
+      },
+      "entityType": {
+        "type": "string",
+        "optional": false
+      },
+      "id": {
+        "type": "int64",
+        "optional": false
+      },
+      "reason": {
+        "type": "string",
+        "optional": false
+      }
+    },
+    "AuditList": {
+      "items": {
+        "type": "[]AuditEntry",
+        "optional": false
+      },
+      "page": {
+        "type": "int",
+        "optional": false
+      },
+      "pageSize": {
+        "type": "int",
+        "optional": false
+      },
+      "total": {
+        "type": "int",
+        "optional": false
+      }
+    },
     "BenchmarkDetail": {
       "asOf": {
         "type": "openapi_types.Date",
@@ -1899,6 +2001,16 @@
     ]
   },
   "endpoints": {
+    "GET /api/v1/admin/audit": {
+      "method": "ListAuditLog",
+      "pathParams": 0,
+      "params": "ListAuditLogParams"
+    },
+    "GET /api/v1/admin/audit/{id}": {
+      "method": "GetAuditLog",
+      "pathParams": 1,
+      "params": null
+    },
     "GET /api/v1/admin/demos/{slug}/channels": {
       "method": "ListDemoChannels",
       "pathParams": 1,

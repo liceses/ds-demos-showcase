@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态，
- * 共 56 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情，
+ * 共 58 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -34,12 +34,15 @@ import type {
   AccountStatusRequest,
   AdminUser,
   AdminUserList,
+  AuditEntryDetail,
+  AuditList,
   DemoChannelList,
   DemoChannelRequest,
   DemoChannelResult,
   Error,
   InboxSummary,
   ListAdminUsersParams,
+  ListAuditLogParams,
   ListDemoReviewQueueParams,
   ListModelCatalogParams,
   Model,
@@ -324,6 +327,142 @@ export const listAdminUsers = async (params?: ListAdminUsersParams, options?: Re
 
   const data: listAdminUsersResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as listAdminUsersResponse
+}
+
+
+export type listAuditLogResponse200 = {
+  data: AuditList
+  status: 200
+}
+
+export type listAuditLogResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type listAuditLogResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type listAuditLogResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listAuditLogResponseSuccess = (listAuditLogResponse200) & {
+  headers: Headers;
+};
+export type listAuditLogResponseError = (listAuditLogResponse401 | listAuditLogResponse403 | listAuditLogResponse503) & {
+  headers: Headers;
+};
+
+export type listAuditLogResponse = (listAuditLogResponseSuccess | listAuditLogResponseError)
+
+export const getListAuditLogUrl = (params?: ListAuditLogParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/audit?${stringifiedParams}` : `/api/v1/admin/audit`
+}
+
+/**
+ * 需要 `audit.read`。按 `created_at` 倒序；`action` 与 `entityType` 可精确筛。
+ *
+ * 列表不带 `before` / `after` 快照：那两列可能很大，列表一次 50 行会把响应撑成
+ * 几 MB 而没人看。要点开一条才知道改了什么。
+ * @summary 审计列表
+ */
+export const listAuditLog = async (params?: ListAuditLogParams, options?: RequestInit): Promise<listAuditLogResponse> => {
+
+  const res = await fetch(getListAuditLogUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAuditLogResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAuditLogResponse
+}
+
+
+export type getAuditLogResponse200 = {
+  data: AuditEntryDetail
+  status: 200
+}
+
+export type getAuditLogResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type getAuditLogResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type getAuditLogResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type getAuditLogResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type getAuditLogResponseSuccess = (getAuditLogResponse200) & {
+  headers: Headers;
+};
+export type getAuditLogResponseError = (getAuditLogResponse401 | getAuditLogResponse403 | getAuditLogResponse404 | getAuditLogResponse503) & {
+  headers: Headers;
+};
+
+export type getAuditLogResponse = (getAuditLogResponseSuccess | getAuditLogResponseError)
+
+export const getGetAuditLogUrl = (id: number,) => {
+
+
+
+
+  return `/api/v1/admin/audit/${id}`
+}
+
+/**
+ * 带 `before` / `after` 快照。主键是 `(id, created_at)`（分区键必须在主键里），
+ * 所以按 id 取时取最新的一条——同一个 id 理论上跨分区不可能重复，这里是防御性写法。
+ * @summary 一条审计
+ */
+export const getAuditLog = async (id: number, options?: RequestInit): Promise<getAuditLogResponse> => {
+
+  const res = await fetch(getGetAuditLogUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getAuditLogResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getAuditLogResponse
 }
 
 

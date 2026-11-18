@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态，
-    共 56 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情，
+    共 58 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -269,6 +269,119 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: 没有 user.read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/audit:
+    get:
+      operationId: listAuditLog
+      tags: [治理]
+      summary: 审计列表
+      description: |
+        需要 `audit.read`。按 `created_at` 倒序；`action` 与 `entityType` 可精确筛。
+
+        列表不带 `before` / `after` 快照：那两列可能很大，列表一次 50 行会把响应撑成
+        几 MB 而没人看。要点开一条才知道改了什么。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: action
+          in: query
+          description: 精确匹配审计动作（如 role_set / status_set / review）
+          schema:
+            type: string
+            maxLength: 64
+        - name: entityType
+          in: query
+          description: 精确匹配实体类型（demo / account / …）
+          schema:
+            type: string
+            maxLength: 64
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: 分页的审计列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditList'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 audit.read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/audit/{id}:
+    get:
+      operationId: getAuditLog
+      tags: [治理]
+      summary: 一条审计
+      description: |
+        带 `before` / `after` 快照。主键是 `(id, created_at)`（分区键必须在主键里），
+        所以按 id 取时取最新的一条——同一个 id 理论上跨分区不可能重复，这里是防御性写法。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 一条审计
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntryDetail'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 audit.read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这条审计
           content:
             application/json:
               schema:
@@ -5127,6 +5240,89 @@ components:
         status:
           type: string
           description: 只接受 active / suspended / banned；pending 与 deleted 不在管理端能设的范围内
+
+    AuditEntry:
+      type: object
+      additionalProperties: false
+      required: [id, actorType, actorRole, action, entityType, entityId, reason, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        actorType:
+          type: string
+          description: user / system
+        actorId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 系统动作没有 actor
+        actorRole:
+          type: string
+          description: 当时的角色快照
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    AuditList:
+      type: object
+      additionalProperties: false
+      required: [items, page, pageSize, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+
+    AuditEntryDetail:
+      type: object
+      additionalProperties: false
+      required: [id, actorType, actorRole, action, entityType, entityId, reason, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        actorType:
+          type: string
+        actorId:
+          type: integer
+          format: int64
+          nullable: true
+        actorRole:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: integer
+          format: int64
+        before:
+          description: 改前快照（关键字段）；没有就是 null
+          nullable: true
+        after:
+          description: 改后快照（关键字段）；没有就是 null
+          nullable: true
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
 
   securitySchemes:
     sessionCookie:

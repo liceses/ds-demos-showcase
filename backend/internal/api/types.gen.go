@@ -339,6 +339,52 @@ type AdminUserList struct {
 	Total    int         `json:"total"`
 }
 
+// AuditEntry defines model for AuditEntry.
+type AuditEntry struct {
+	Action string `json:"action"`
+
+	// ActorId 系统动作没有 actor
+	ActorId *int64 `json:"actorId"`
+
+	// ActorRole 当时的角色快照
+	ActorRole string `json:"actorRole"`
+
+	// ActorType user / system
+	ActorType  string    `json:"actorType"`
+	CreatedAt  time.Time `json:"createdAt"`
+	EntityId   int64     `json:"entityId"`
+	EntityType string    `json:"entityType"`
+	Id         int64     `json:"id"`
+	Reason     string    `json:"reason"`
+}
+
+// AuditEntryDetail defines model for AuditEntryDetail.
+type AuditEntryDetail struct {
+	Action    string `json:"action"`
+	ActorId   *int64 `json:"actorId"`
+	ActorRole string `json:"actorRole"`
+	ActorType string `json:"actorType"`
+
+	// After 改后快照（关键字段）；没有就是 null
+	After interface{} `json:"after"`
+
+	// Before 改前快照（关键字段）；没有就是 null
+	Before     interface{} `json:"before"`
+	CreatedAt  time.Time   `json:"createdAt"`
+	EntityId   int64       `json:"entityId"`
+	EntityType string      `json:"entityType"`
+	Id         int64       `json:"id"`
+	Reason     string      `json:"reason"`
+}
+
+// AuditList defines model for AuditList.
+type AuditList struct {
+	Items    []AuditEntry `json:"items"`
+	Page     int          `json:"page"`
+	PageSize int          `json:"pageSize"`
+	Total    int          `json:"total"`
+}
+
 // BenchmarkDetail defines model for BenchmarkDetail.
 type BenchmarkDetail struct {
 	AsOf             *openapi_types.Date `json:"asOf"`
@@ -1646,6 +1692,17 @@ type VerifyEmailRequest struct {
 // VerifyEmailResendRequest defines model for VerifyEmailResendRequest.
 type VerifyEmailResendRequest struct {
 	Email openapi_types.Email `json:"email"`
+}
+
+// ListAuditLogParams defines parameters for ListAuditLog.
+type ListAuditLogParams struct {
+	// Action 精确匹配审计动作（如 role_set / status_set / review）
+	Action *string `form:"action,omitempty" json:"action,omitempty"`
+
+	// EntityType 精确匹配实体类型（demo / account / …）
+	EntityType *string `form:"entityType,omitempty" json:"entityType,omitempty"`
+	Page       *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize   *int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
 // ListModelCatalogParams defines parameters for ListModelCatalog.

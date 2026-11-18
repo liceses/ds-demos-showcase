@@ -17,6 +17,38 @@
         }
       }
     ],
+    "GET /api/v1/admin/audit": [
+      {
+        "case": "筛选生效：每一行都满足 action 与 entityType",
+        "test": {
+          "file": "backend/internal/httpapi/audit_integration_test.go",
+          "name": "TestIntegrationAuditListAndDetail"
+        }
+      },
+      {
+        "case": "没有 audit.read 时 403；未登录 401",
+        "test": {
+          "file": "backend/internal/httpapi/audit_integration_test.go",
+          "name": "TestIntegrationAuditRequiresPermission"
+        }
+      }
+    ],
+    "GET /api/v1/admin/audit/{id}": [
+      {
+        "case": "before / after 快照按原样返回",
+        "test": {
+          "file": "backend/internal/httpapi/audit_integration_test.go",
+          "name": "TestIntegrationAuditListAndDetail"
+        }
+      },
+      {
+        "case": "不存在的 id 返回 404",
+        "test": {
+          "file": "backend/internal/httpapi/audit_integration_test.go",
+          "name": "TestIntegrationAuditListAndDetail"
+        }
+      }
+    ],
     "GET /api/v1/admin/inbox": [
       {
         "case": "没有会话时 401",

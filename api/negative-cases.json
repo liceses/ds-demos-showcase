@@ -127,6 +127,15 @@
         }
       }
     ],
+    "GET /api/v1/me/preferences": [
+      {
+        "case": "没有会话时 401，不返回默认值当成功",
+        "test": {
+          "file": "backend/internal/httpapi/preferences_integration_test.go",
+          "name": "TestIntegrationPreferencesRequireSession"
+        }
+      }
+    ],
     "GET /api/v1/me/profile": [
       {
         "case": "没有会话时 401，不返回空资料",
@@ -876,6 +885,29 @@
         "test": {
           "file": "backend/internal/httpapi/demo_types_integration_test.go",
           "name": "TestIntegrationListDemoTypes"
+        }
+      }
+    ],
+    "PUT /api/v1/me/preferences": [
+      {
+        "case": "没有会话时 401",
+        "test": {
+          "file": "backend/internal/httpapi/preferences_integration_test.go",
+          "name": "TestIntegrationPreferencesRequireSession"
+        }
+      },
+      {
+        "case": "未知键 / 类型不符 / 非整数 / 越界都 400",
+        "test": {
+          "file": "backend/internal/httpapi/preferences_integration_test.go",
+          "name": "TestIntegrationPreferencesRejectBadInput"
+        }
+      },
+      {
+        "case": "超过站点值的天数被拒，不静默写进一个站内不成立的值",
+        "test": {
+          "file": "backend/internal/httpapi/preferences_integration_test.go",
+          "name": "TestIntegrationPreferencesDefaultsAndUpdate"
         }
       }
     ]

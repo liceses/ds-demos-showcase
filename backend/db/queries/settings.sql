@@ -13,3 +13,28 @@ WHERE k.key = @key::text
   AND k.scope = 'site'
   AND k.value_type = 'number'
   AND k.is_active;
+-- name: ListUserPreferences :many
+-- 用户级注册项 + 用户自己的值：没存过值行时用注册表默认值（不预置、不回填）。
+-- 这条 LEFT JOIN 的 ON 条件是 account_id，不是 WHERE —— 放进 WHERE 会把默认值行整条过滤掉。
+SELECT k.key, k.value_type, k.description,
+       COALESCE(p.value, k.default_value)::jsonb AS value
+FROM setting_keys k
+LEFT JOIN user_preferences p
+       ON p.account_id = sqlc.arg(account_id) AND p.key = k.key
+WHERE k.scope = 'user' AND k.is_active
+ORDER BY k.key;
+
+-- name: GetUserSettingKey :one
+-- 写之前先确认「这个键存在且是用户级」：键名拼错时要 400，而不是写进去一个孤儿值。
+SELECT key, value_type
+FROM setting_keys
+WHERE key = sqlc.arg(key) AND scope = 'user' AND is_active;
+
+-- name: UpsertUserPreference :exec
+-- 值行的 value_type 从注册表来，不从请求来：客户端不能借这个端点改类型。
+INSERT INTO user_preferences (account_id, key, value_type, value)
+VALUES (sqlc.arg(account_id), sqlc.arg(key), sqlc.arg(value_type), sqlc.arg(value)::jsonb)
+ON CONFLICT (account_id, key) DO UPDATE
+SET value = EXCLUDED.value,
+    value_type = EXCLUDED.value_type,
+    updated_at = now();

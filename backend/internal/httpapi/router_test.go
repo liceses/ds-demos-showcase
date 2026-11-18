@@ -34,6 +34,14 @@ func (s *stub) UpdateMyProfile(http.ResponseWriter, *http.Request) {
 	s.hits = append(s.hits, "update-profile")
 }
 
+func (s *stub) ListMyPreferences(http.ResponseWriter, *http.Request) {
+	s.hits = append(s.hits, "preferences")
+}
+
+func (s *stub) UpdateMyPreference(http.ResponseWriter, *http.Request) {
+	s.hits = append(s.hits, "update-preference")
+}
+
 func (s *stub) ListMyDemos(_ http.ResponseWriter, _ *http.Request, _ api.ListMyDemosParams) {
 	s.hits = append(s.hits, "my-demos")
 }
@@ -210,6 +218,8 @@ func TestRouterUsesContractPaths(t *testing.T) {
 		{http.MethodGet, "/api/v1/u/alice", "profile:alice"},
 		{http.MethodGet, "/api/v1/me/profile", "my-profile"},
 		{http.MethodPatch, "/api/v1/me/profile", "update-profile"},
+		{http.MethodGet, "/api/v1/me/preferences", "preferences"},
+		{http.MethodPut, "/api/v1/me/preferences", "update-preference"},
 		{http.MethodPost, "/api/v1/auth/register", "register"},
 		{http.MethodPost, "/api/v1/auth/login", "login"},
 		{http.MethodPost, "/api/v1/auth/email-code", "email-code"},

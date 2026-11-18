@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写，
- * 共 47 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置，
+ * 共 49 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -36,9 +36,12 @@ import type {
   Me,
   PasswordResetCodeRequest,
   PasswordResetRequest,
+  Preference,
+  PreferenceList,
   PublicProfile,
   RegisterAccepted,
   RegisterRequest,
+  UpdatePreferenceRequest,
   UpdateProfileRequest,
   VerifyEmailRequest,
   VerifyEmailResendRequest
@@ -777,6 +780,145 @@ export const getMe = async ( options?: RequestInit): Promise<getMeResponse> => {
 
   const data: getMeResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as getMeResponse
+}
+
+
+export type listMyPreferencesResponse200 = {
+  data: PreferenceList
+  status: 200
+}
+
+export type listMyPreferencesResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type listMyPreferencesResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listMyPreferencesResponseSuccess = (listMyPreferencesResponse200) & {
+  headers: Headers;
+};
+export type listMyPreferencesResponseError = (listMyPreferencesResponse401 | listMyPreferencesResponse503) & {
+  headers: Headers;
+};
+
+export type listMyPreferencesResponse = (listMyPreferencesResponseSuccess | listMyPreferencesResponseError)
+
+export const getListMyPreferencesUrl = () => {
+
+
+
+
+  return `/api/v1/me/preferences`
+}
+
+/**
+ * 设置域的首批用户级键（18 个注册项里的 3 个 user 级）：`history.record`、
+ * `notify.retention_days`、`collection.public_default`。
+ *
+ * **默认值只在注册表里写一次**：没有存过值行时，这里返回注册表的默认值，
+ * 不预置、不回填。所以「管理员改过默认值」与「用户自己设过」在库里仍然分得开。
+ * @summary 我的偏好设置
+ */
+export const listMyPreferences = async ( options?: RequestInit): Promise<listMyPreferencesResponse> => {
+
+  const res = await fetch(getListMyPreferencesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listMyPreferencesResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listMyPreferencesResponse
+}
+
+
+export type updateMyPreferenceResponse200 = {
+  data: Preference
+  status: 200
+}
+
+export type updateMyPreferenceResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type updateMyPreferenceResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type updateMyPreferenceResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type updateMyPreferenceResponseSuccess = (updateMyPreferenceResponse200) & {
+  headers: Headers;
+};
+export type updateMyPreferenceResponseError = (updateMyPreferenceResponse400 | updateMyPreferenceResponse401 | updateMyPreferenceResponse503) & {
+  headers: Headers;
+};
+
+export type updateMyPreferenceResponse = (updateMyPreferenceResponseSuccess | updateMyPreferenceResponseError)
+
+export const getUpdateMyPreferenceUrl = () => {
+
+
+
+
+  return `/api/v1/me/preferences`
+}
+
+/**
+ * 一次一项：值行的类型由注册表决定，批量写会把「哪一项不合法」压成一句含糊的报错。
+ *
+ * 校验口径：
+ * - 键必须在注册表里且 `scope = 'user'`；
+ * - `boolean` 只收 true / false；
+ * - `number` 只收整数，且不超过**同键站点值**——`notify.retention_days` 的规则是
+ *   「用户只能配得比站点更短」，这条上限读站点值，不在代码里写死。
+ * @summary 改一项偏好
+ */
+export const updateMyPreference = async (updatePreferenceRequest: UpdatePreferenceRequest, options?: RequestInit): Promise<updateMyPreferenceResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getUpdateMyPreferenceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updatePreferenceRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateMyPreferenceResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as updateMyPreferenceResponse
 }
 
 

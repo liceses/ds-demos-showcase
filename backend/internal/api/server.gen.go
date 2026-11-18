@@ -131,6 +131,12 @@ type ServerInterface interface {
 	// 我的作品
 	// (GET /api/v1/me/demos)
 	ListMyDemos(w http.ResponseWriter, r *http.Request, params ListMyDemosParams)
+	// 我的偏好设置
+	// (GET /api/v1/me/preferences)
+	ListMyPreferences(w http.ResponseWriter, r *http.Request)
+	// 改一项偏好
+	// (PUT /api/v1/me/preferences)
+	UpdateMyPreference(w http.ResponseWriter, r *http.Request)
 	// 我的资料（本人视角）
 	// (GET /api/v1/me/profile)
 	GetMyProfile(w http.ResponseWriter, r *http.Request)
@@ -392,6 +398,18 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 // 我的作品
 // (GET /api/v1/me/demos)
 func (_ Unimplemented) ListMyDemos(w http.ResponseWriter, r *http.Request, params ListMyDemosParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 我的偏好设置
+// (GET /api/v1/me/preferences)
+func (_ Unimplemented) ListMyPreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 改一项偏好
+// (PUT /api/v1/me/preferences)
+func (_ Unimplemented) UpdateMyPreference(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1545,6 +1563,46 @@ func (siw *ServerInterfaceWrapper) ListMyDemos(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyPreferences operation middleware
+func (siw *ServerInterfaceWrapper) ListMyPreferences(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMyPreference operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMyPreference(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMyPreference(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyProfile operation middleware
 func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 
@@ -1989,6 +2047,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/me/demos", wrapper.ListMyDemos)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/me/preferences", wrapper.ListMyPreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/me/preferences", wrapper.UpdateMyPreference)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/me/profile", wrapper.GetMyProfile)

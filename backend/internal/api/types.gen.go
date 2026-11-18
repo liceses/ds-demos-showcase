@@ -174,6 +174,14 @@ const (
 	MyDemoSummaryModerationStateRejected MyDemoSummaryModerationState = "rejected"
 )
 
+// Defines values for PreferenceValueType.
+const (
+	Boolean PreferenceValueType = "boolean"
+	Json    PreferenceValueType = "json"
+	Number  PreferenceValueType = "number"
+	String  PreferenceValueType = "string"
+)
+
 // Defines values for PublishRequestLang.
 const (
 	PublishRequestLangEn PublishRequestLang = "en"
@@ -1259,6 +1267,30 @@ type PasswordResetRequest struct {
 	NewPassword string              `json:"newPassword"`
 }
 
+// Preference defines model for Preference.
+type Preference struct {
+	// Description 注册表里的中文说明（给读者看的唯一一份）
+	Description string `json:"description"`
+
+	// Key 注册表里的键，如 `history.record`
+	Key string `json:"key"`
+
+	// Value 当前取值：存过就是用户的值，没存过就是注册表默认值。
+	// 类型与 `valueType` 一致（boolean / number / string / object / array）。
+	Value interface{} `json:"value"`
+
+	// ValueType 由注册表决定，客户端据此选控件而不是猜
+	ValueType PreferenceValueType `json:"valueType"`
+}
+
+// PreferenceValueType 由注册表决定，客户端据此选控件而不是猜
+type PreferenceValueType string
+
+// PreferenceList defines model for PreferenceList.
+type PreferenceList struct {
+	Items []Preference `json:"items"`
+}
+
 // PublicProfile defines model for PublicProfile.
 type PublicProfile struct {
 	// AvatarUrl 头像地址；没上传过时为 null，前端画占位而不是猜一张图
@@ -1454,6 +1486,14 @@ type SubmissionResult struct {
 
 // SubmissionResultModerationState defines model for SubmissionResult.ModerationState.
 type SubmissionResultModerationState string
+
+// UpdatePreferenceRequest defines model for UpdatePreferenceRequest.
+type UpdatePreferenceRequest struct {
+	Key string `json:"key"`
+
+	// Value 新取值；类型必须与该项的 `valueType` 一致。
+	Value interface{} `json:"value"`
+}
 
 // UpdateProfileRequest 只带要改的字段。两个字段都可省略——省略即保持不变。
 type UpdateProfileRequest struct {
@@ -1787,6 +1827,9 @@ type UpdateDemoMultipartRequestBody UpdateDemoMultipartBody
 
 // PutDemoRatingJSONRequestBody defines body for PutDemoRating for application/json ContentType.
 type PutDemoRatingJSONRequestBody = DemoRatingInput
+
+// UpdateMyPreferenceJSONRequestBody defines body for UpdateMyPreference for application/json ContentType.
+type UpdateMyPreferenceJSONRequestBody = UpdatePreferenceRequest
 
 // UpdateMyProfileJSONRequestBody defines body for UpdateMyProfile for application/json ContentType.
 type UpdateMyProfileJSONRequestBody = UpdateProfileRequest

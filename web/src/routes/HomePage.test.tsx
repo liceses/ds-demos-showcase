@@ -26,11 +26,12 @@ function renderHome() {
 }
 
 describe('HomePage', () => {
-  test('未登录：给出作品库、排行榜和登录三个入口', () => {
+  test('未登录：给出作品库、探索、排行榜和登录四个入口', () => {
     auth.me = null;
     renderHome();
 
     expect(screen.getByRole('link', { name: /浏览作品库/ })).toHaveAttribute('href', '/demos');
+    expect(screen.getByRole('link', { name: '探索' })).toHaveAttribute('href', '/explore');
     expect(screen.getByRole('link', { name: '排行榜' })).toHaveAttribute('href', '/rankings');
     expect(screen.getByRole('link', { name: '登录' })).toHaveAttribute('href', '/login');
     expect(screen.queryByRole('link', { name: '投稿' })).toBeNull();

@@ -3,6 +3,7 @@ import { Navigate, createBrowserRouter } from 'react-router';
 import { DevRoomPage } from '@/dev-room/DevRoomPage';
 import { ClassificationPage } from '@/routes/ClassificationPage';
 import { DemoDetailPage } from '@/routes/DemoDetailPage';
+import { ExplorePage } from '@/routes/ExplorePage';
 import { EditDemoPage } from '@/routes/EditDemoPage';
 import { DemosPage } from '@/routes/DemosPage';
 import { HomePage } from '@/routes/HomePage';
@@ -52,6 +53,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage />, errorElement: <RouteError /> },
       page('demos', <DemosPage />),
+      page('explore', <ExplorePage />),
       page('demos/:slug', <DemoDetailPage />),
       page('demos/:slug/edit', <EditDemoPage />),
       page('classifications/:dimension/:slug', <ClassificationPage />),

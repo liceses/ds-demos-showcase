@@ -31,6 +31,8 @@ const RETURN_LABELS: Record<string, string> = {
   '/submit': '投稿页',
   '/demos': '作品库',
   '/rankings': '排行榜',
+  '/me/demos': '我的作品',
+  // 旧路径还在重定向里活着：从旧书签进来的人也该看到同一句话。
   '/my/demos': '我的作品',
   '/admin/reviews': '待审队列',
   '/admin/models': '模型导入',

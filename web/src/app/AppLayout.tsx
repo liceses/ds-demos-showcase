@@ -25,7 +25,7 @@ export function AppLayout() {
           )}
           {/* 「我的作品」同样只是入口可见性：真正的判定在 `GET /me/demos`（按作者过滤）。 */}
           {me && (
-            <Link to="/my/demos" className="text-gray-600 hover:underline dark:text-gray-300">
+            <Link to="/me/demos" className="text-gray-600 hover:underline dark:text-gray-300">
               我的作品
             </Link>
           )}

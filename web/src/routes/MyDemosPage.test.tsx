@@ -47,7 +47,7 @@ function LoginProbe() {
   return <p>登录页 {params.get('return_to') ?? '无来路'}</p>;
 }
 
-function renderPage(entry = '/my/demos') {
+function renderPage(entry = '/me/demos') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -55,7 +55,7 @@ function renderPage(entry = '/my/demos') {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
-          <Route path="/my/demos" element={<MyDemosPage />} />
+          <Route path="/me/demos" element={<MyDemosPage />} />
           <Route path="/login" element={<LoginProbe />} />
         </Routes>
       </MemoryRouter>
@@ -153,8 +153,8 @@ test('没有作品时给投稿入口', async () => {
 
 test('未登录时跳登录页，带上当前路径作为来路，且不发请求', async () => {
   auth.me = null;
-  renderPage('/my/demos?state=deleted');
-  expect(await screen.findByText(/登录页 \/my\/demos\?state=deleted/)).toBeInTheDocument();
+  renderPage('/me/demos?state=deleted');
+  expect(await screen.findByText(/登录页 \/me\/demos\?state=deleted/)).toBeInTheDocument();
   expect(vi.mocked(listMyDemos)).not.toHaveBeenCalled();
 });
 
@@ -177,7 +177,7 @@ test('rowState 把三种 draft 形态区分开', () => {
 // 筛选项是三个正交维度（生命周期 / 审核态 / 是否软删）的组合，组合留在前端：
 // 接口不替界面决定「状态桶」，否则每加一个界面口径就要改一次契约。
 test('选状态筛选时把对应的三个维度带上，并回到第 1 页', async () => {
-  renderPage('/my/demos?page=3');
+  renderPage('/me/demos?page=3');
   await screen.findByRole('list');
 
   fireEvent.change(screen.getByLabelText('状态'), { target: { value: 'reviewing' } });

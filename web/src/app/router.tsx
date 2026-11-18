@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { Navigate, createBrowserRouter } from 'react-router';
 import { DevRoomPage } from '@/dev-room/DevRoomPage';
 import { DemoDetailPage } from '@/routes/DemoDetailPage';
 import { EditDemoPage } from '@/routes/EditDemoPage';
@@ -60,7 +60,11 @@ export const router = createBrowserRouter([
       page('verify-email', <VerifyEmailPage />),
       page('password-reset', <PasswordResetPage />),
       page('submit', <SubmitPage />),
-      page('my/demos', <MyDemosPage />),
+      page('me/demos', <MyDemosPage />),
+      page('me', <Navigate to="/me/demos" replace />),
+      // 旧路径留一版重定向（信息架构 §6.3 的退场条件写在那里）：
+      // 站外链接与老书签不该因为改名而 404。
+      page('my/demos', <Navigate to="/me/demos" replace />),
       page('admin/reviews', <AdminReviewPage />),
       page('admin/models', <AdminModelsPage />),
       page('*', <NotFoundPage />),

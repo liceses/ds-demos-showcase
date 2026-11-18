@@ -198,12 +198,17 @@ export function MyDemosPage() {
             草稿与待审的点标题看预览；已上线的点标题看读者看到的页面。
           </p>
         </div>
-        <Link
-          to="/submit"
-          className="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-300"
-        >
-          投新作品
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link className="text-sm underline" to="/me/settings/profile">
+            资料设置
+          </Link>
+          <Link
+            to="/submit"
+            className="rounded-md bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-300"
+          >
+            投新作品
+          </Link>
+        </div>
       </div>
 
       <div className="flex items-center gap-2">

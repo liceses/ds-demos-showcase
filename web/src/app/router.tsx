@@ -11,6 +11,7 @@ import { HomePage } from '@/routes/HomePage';
 import { LoginPage } from '@/routes/LoginPage';
 import { RegisterPage } from '@/routes/RegisterPage';
 import { PasswordResetPage } from '@/routes/PasswordResetPage';
+import { ProfileSettingsPage } from '@/routes/ProfileSettingsPage';
 import { VerifyEmailPage } from '@/routes/VerifyEmailPage';
 import { SubmitPage } from '@/routes/SubmitPage';
 import { AboutPage } from '@/routes/AboutPage';
@@ -71,6 +72,7 @@ export const router = createBrowserRouter([
       page('submit', <SubmitPage />),
       page('me/demos', <MyDemosPage />),
       page('me', <Navigate to="/me/demos" replace />),
+      page('me/settings/profile', <ProfileSettingsPage />),
       // 旧路径留一版重定向（信息架构 §6.3 的退场条件写在那里）：
       // 站外链接与老书签不该因为改名而 404。
       page('my/demos', <Navigate to="/me/demos" replace />),

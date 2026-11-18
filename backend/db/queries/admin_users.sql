@@ -79,10 +79,3 @@ WHERE account_sub = sqlc.arg(sub) AND revoked_at IS NULL;
 SELECT count(*)
 FROM accounts
 WHERE role = 'admin' AND status = 'active';
-
--- name: InsertAccountAuditLog :exec
--- 与 InsertAuditLog 同构，只是 entity_type 固定为 account：账号动作不能挂到 demo 上。
-INSERT INTO audit_log (actor_type, actor_id, actor_role, action,
-                       entity_type, entity_id, before, after, reason)
-VALUES ('user', sqlc.arg(actor_id), sqlc.arg(actor_role), sqlc.arg(action)::text,
-        'account', sqlc.arg(entity_id), sqlc.arg(before)::jsonb, sqlc.arg(after)::jsonb, sqlc.arg(reason)::text);

@@ -99,37 +99,6 @@ func (q *Queries) GetAdminUserBySub(ctx context.Context, sub string) (GetAdminUs
 	return i, err
 }
 
-const insertAccountAuditLog = `-- name: InsertAccountAuditLog :exec
-INSERT INTO audit_log (actor_type, actor_id, actor_role, action,
-                       entity_type, entity_id, before, after, reason)
-VALUES ('user', $1, $2, $3::text,
-        'account', $4, $5::jsonb, $6::jsonb, $7::text)
-`
-
-type InsertAccountAuditLogParams struct {
-	ActorID   pgtype.Int8
-	ActorRole string
-	Action    string
-	EntityID  int64
-	Before    []byte
-	After     []byte
-	Reason    string
-}
-
-// 与 InsertAuditLog 同构，只是 entity_type 固定为 account：账号动作不能挂到 demo 上。
-func (q *Queries) InsertAccountAuditLog(ctx context.Context, arg InsertAccountAuditLogParams) error {
-	_, err := q.db.Exec(ctx, insertAccountAuditLog,
-		arg.ActorID,
-		arg.ActorRole,
-		arg.Action,
-		arg.EntityID,
-		arg.Before,
-		arg.After,
-		arg.Reason,
-	)
-	return err
-}
-
 const listAdminUsers = `-- name: ListAdminUsers :many
 SELECT a.sub,
        COALESCE(p.username, '')::text AS username,

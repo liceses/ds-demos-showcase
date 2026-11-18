@@ -179,27 +179,33 @@ func (q *Queries) GetDemoForReview(ctx context.Context, slug string) (GetDemoFor
 const insertAuditLog = `-- name: InsertAuditLog :exec
 INSERT INTO audit_log (actor_type, actor_id, actor_role, action,
                        entity_type, entity_id, before, after, reason)
-VALUES ('user', $1, $2, $3,
-        'demo', $4, $5, $6, $7)
+VALUES ('user', $1, $2, $3::text,
+        $4::text, $5,
+        $6::jsonb, $7::jsonb, $8::text)
 `
 
 type InsertAuditLogParams struct {
-	ActorID   pgtype.Int8
-	ActorRole string
-	Action    string
-	EntityID  int64
-	Before    []byte
-	After     []byte
-	Reason    string
+	ActorID    pgtype.Int8
+	ActorRole  string
+	Action     string
+	EntityType string
+	EntityID   int64
+	Before     []byte
+	After      []byte
+	Reason     string
 }
 
 // 治理域 §5.2：actor 三列必须由服务端从会话取，调用方不能自报。
 // before / after 只存关键字段的快照，不存整行（内容不进展）。
+//
+// entity_type 必须由调用方给：这个查询以前把 'demo' 写死，模型导入的审计因此
+// 把 model_id 记成了 demo 实体（2026-11-19 修正）。审计写入只有这一处。
 func (q *Queries) InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) error {
 	_, err := q.db.Exec(ctx, insertAuditLog,
 		arg.ActorID,
 		arg.ActorRole,
 		arg.Action,
+		arg.EntityType,
 		arg.EntityID,
 		arg.Before,
 		arg.After,

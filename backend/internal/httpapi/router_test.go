@@ -90,6 +90,28 @@ func (s *stub) UpdateAdminClassification(_ http.ResponseWriter, _ *http.Request,
 	s.hits = append(s.hits, "classification:"+strconv.FormatInt(id, 10))
 }
 
+func (s *stub) ListMyCollections(http.ResponseWriter, *http.Request) {
+	s.hits = append(s.hits, "collections")
+}
+func (s *stub) CreateCollection(http.ResponseWriter, *http.Request) {
+	s.hits = append(s.hits, "collection-create")
+}
+func (s *stub) UpdateCollection(_ http.ResponseWriter, _ *http.Request, id int64) {
+	s.hits = append(s.hits, "collection-update:"+strconv.FormatInt(id, 10))
+}
+func (s *stub) DeleteCollection(_ http.ResponseWriter, _ *http.Request, id int64) {
+	s.hits = append(s.hits, "collection-delete:"+strconv.FormatInt(id, 10))
+}
+func (s *stub) ListCollectionItems(_ http.ResponseWriter, _ *http.Request, id int64) {
+	s.hits = append(s.hits, "collection-items:"+strconv.FormatInt(id, 10))
+}
+func (s *stub) AddCollectionItem(_ http.ResponseWriter, _ *http.Request, id int64, slug string) {
+	s.hits = append(s.hits, "collection-add:"+strconv.FormatInt(id, 10)+":"+slug)
+}
+func (s *stub) RemoveCollectionItem(_ http.ResponseWriter, _ *http.Request, id int64, slug string) {
+	s.hits = append(s.hits, "collection-remove:"+strconv.FormatInt(id, 10)+":"+slug)
+}
+
 func (s *stub) UpdateMyPreference(http.ResponseWriter, *http.Request) {
 	s.hits = append(s.hits, "update-preference")
 }
@@ -284,6 +306,13 @@ func TestRouterUsesContractPaths(t *testing.T) {
 		{http.MethodPut, "/api/v1/admin/settings/page.default_size", "setting:page.default_size"},
 		{http.MethodGet, "/api/v1/admin/classifications", "admin-classifications"},
 		{http.MethodPatch, "/api/v1/admin/classifications/7", "classification:7"},
+		{http.MethodGet, "/api/v1/me/collections", "collections"},
+		{http.MethodPost, "/api/v1/me/collections", "collection-create"},
+		{http.MethodPatch, "/api/v1/me/collections/5", "collection-update:5"},
+		{http.MethodDelete, "/api/v1/me/collections/5", "collection-delete:5"},
+		{http.MethodGet, "/api/v1/me/collections/5/items", "collection-items:5"},
+		{http.MethodPut, "/api/v1/me/collections/5/items/piano-roll", "collection-add:5:piano-roll"},
+		{http.MethodDelete, "/api/v1/me/collections/5/items/piano-roll", "collection-remove:5:piano-roll"},
 		{http.MethodPut, "/api/v1/me/preferences", "update-preference"},
 		{http.MethodPost, "/api/v1/auth/register", "register"},
 		{http.MethodPost, "/api/v1/auth/login", "login"},

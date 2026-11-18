@@ -94,40 +94,6 @@ func (q *Queries) GetUserSettingKey(ctx context.Context, key string) (GetUserSet
 	return i, err
 }
 
-const insertEntityAuditLog = `-- name: InsertEntityAuditLog :exec
-INSERT INTO audit_log (actor_type, actor_id, actor_role, action,
-                       entity_type, entity_id, before, after, reason)
-VALUES ('user', $1, $2, $3::text,
-        $4::text, $5,
-        $6::jsonb, $7::jsonb, $8::text)
-`
-
-type InsertEntityAuditLogParams struct {
-	ActorID    pgtype.Int8
-	ActorRole  string
-	Action     string
-	EntityType string
-	EntityID   int64
-	Before     []byte
-	After      []byte
-	Reason     string
-}
-
-// 通用实体审计：entity_type 由调用方给（account / setting / …），actor 三列必须从会话取。
-func (q *Queries) InsertEntityAuditLog(ctx context.Context, arg InsertEntityAuditLogParams) error {
-	_, err := q.db.Exec(ctx, insertEntityAuditLog,
-		arg.ActorID,
-		arg.ActorRole,
-		arg.Action,
-		arg.EntityType,
-		arg.EntityID,
-		arg.Before,
-		arg.After,
-		arg.Reason,
-	)
-	return err
-}
-
 const listSiteSettings = `-- name: ListSiteSettings :many
 SELECT k.key, k.value_type, k.description,
        COALESCE(s.value, k.default_value)::jsonb AS value

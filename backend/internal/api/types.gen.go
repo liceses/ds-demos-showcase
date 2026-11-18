@@ -556,6 +556,43 @@ type ClassificationRef struct {
 // ClassificationRefDimension 维度的合法取值由 `classification_dimensions` 定义，不是开放字符串
 type ClassificationRefDimension string
 
+// Collection defines model for Collection.
+type Collection struct {
+	CreatedAt   time.Time `json:"createdAt"`
+	Description string    `json:"description"`
+	Id          int64     `json:"id"`
+	IsDefault   bool      `json:"isDefault"`
+	IsPublic    bool      `json:"isPublic"`
+	ItemCount   int       `json:"itemCount"`
+	Name        string    `json:"name"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+}
+
+// CollectionItem defines model for CollectionItem.
+type CollectionItem struct {
+	AddedAt  time.Time `json:"addedAt"`
+	CoverUrl *string   `json:"coverUrl"`
+	DemoSlug string    `json:"demoSlug"`
+	Title    *string   `json:"title"`
+}
+
+// CollectionItemList defines model for CollectionItemList.
+type CollectionItemList struct {
+	Items []CollectionItem `json:"items"`
+}
+
+// CollectionList defines model for CollectionList.
+type CollectionList struct {
+	Items []Collection `json:"items"`
+}
+
+// CreateCollectionRequest defines model for CreateCollectionRequest.
+type CreateCollectionRequest struct {
+	Description *string `json:"description,omitempty"`
+	IsPublic    *bool   `json:"isPublic,omitempty"`
+	Name        string  `json:"name"`
+}
+
 // DemoAuthor defines model for DemoAuthor.
 type DemoAuthor struct {
 	// DisplayName 昵称；作者没设昵称时为空串，界面应当回退显示 `username`
@@ -1720,6 +1757,13 @@ type UpdateClassificationRequest struct {
 	Sort        *int    `json:"sort,omitempty"`
 }
 
+// UpdateCollectionRequest defines model for UpdateCollectionRequest.
+type UpdateCollectionRequest struct {
+	Description *string `json:"description,omitempty"`
+	IsPublic    *bool   `json:"isPublic,omitempty"`
+	Name        *string `json:"name,omitempty"`
+}
+
 // UpdatePreferenceRequest defines model for UpdatePreferenceRequest.
 type UpdatePreferenceRequest struct {
 	Key string `json:"key"`
@@ -2125,6 +2169,12 @@ type UpdateDemoMultipartRequestBody UpdateDemoMultipartBody
 
 // PutDemoRatingJSONRequestBody defines body for PutDemoRating for application/json ContentType.
 type PutDemoRatingJSONRequestBody = DemoRatingInput
+
+// CreateCollectionJSONRequestBody defines body for CreateCollection for application/json ContentType.
+type CreateCollectionJSONRequestBody = CreateCollectionRequest
+
+// UpdateCollectionJSONRequestBody defines body for UpdateCollection for application/json ContentType.
+type UpdateCollectionJSONRequestBody = UpdateCollectionRequest
 
 // UpdateMyPreferenceJSONRequestBody defines body for UpdateMyPreference for application/json ContentType.
 type UpdateMyPreferenceJSONRequestBody = UpdatePreferenceRequest

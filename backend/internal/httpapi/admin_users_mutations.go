@@ -247,14 +247,15 @@ func (h *Handler) writeAccountAudit(ctx context.Context, actor identity.Account,
 	if err != nil {
 		return "审计写入失败"
 	}
-	if err := h.queries.InsertAccountAuditLog(ctx, store.InsertAccountAuditLogParams{
-		ActorID:   pgtype.Int8{Int64: actor.ID, Valid: true},
-		ActorRole: actor.Role,
-		Action:    action,
-		EntityID:  entityID,
-		Before:    beforeJSON,
-		After:     afterJSON,
-		Reason:    reason,
+	if err := h.queries.InsertAuditLog(ctx, store.InsertAuditLogParams{
+		EntityType: "account",
+		ActorID:    pgtype.Int8{Int64: actor.ID, Valid: true},
+		ActorRole:  actor.Role,
+		Action:     action,
+		EntityID:   entityID,
+		Before:     beforeJSON,
+		After:      afterJSON,
+		Reason:     reason,
 	}); err != nil {
 		return "审计写入失败"
 	}

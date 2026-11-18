@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理，
-    共 62 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹，
+    共 69 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -2542,6 +2542,305 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/me/collections:
+    get:
+      operationId: listMyCollections
+      tags: [身份]
+      summary: 我的收藏夹
+      description: |
+        返回自己的全部收藏夹（含默认夹），带条目数。默认夹永远私密（COL-002），
+        但这里只负责如实返回 `isDefault`，不替前端隐藏。
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 收藏夹列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionList'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createCollection
+      tags: [身份]
+      summary: 新建收藏夹
+      description: |
+        同一账号下名字不能重复（409）。新夹子的可见性取 `isPublic`；不传按私密处理——
+        「默认公开」是偏好里的事，不是这个端点的默认值。
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCollectionRequest'
+      responses:
+        '201':
+          description: 新建的收藏夹
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collection'
+        '400':
+          description: 名字为空或过长
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 同名夹子已存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/me/collections/{id}:
+    patch:
+      operationId: updateCollection
+      tags: [身份]
+      summary: 改收藏夹
+      description: 只改自己的夹子；别人的夹子一律 404（不区分「不存在」与「不是你的」）。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCollectionRequest'
+      responses:
+        '200':
+          description: 改完之后的收藏夹
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collection'
+        '400':
+          description: 什么字段都没传或取值不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这个收藏夹（或不是你的）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 改成同名夹子
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteCollection
+      tags: [身份]
+      summary: 删收藏夹
+      description: 默认夹不能删（409）：它是「第一次收藏」的落点，删了会逼着下一条路径重建它。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: 已删除
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这个收藏夹（或不是你的）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 默认夹不能删
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/me/collections/{id}/items:
+    get:
+      operationId: listCollectionItems
+      tags: [身份]
+      summary: 收藏夹里的作品
+      description: 只列**现在还能打开**的作品？不：收藏是用户自己放的，作品下架后仍显示条目但页面会给出提示——这里如实返回条目，可见性判断留给详情页。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: 条目列表（按加入时间倒序）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionItemList'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这个收藏夹（或不是你的）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/me/collections/{id}/items/{slug}:
+    put:
+      operationId: addCollectionItem
+      tags: [身份]
+      summary: 把作品放进收藏夹
+      description: 幂等：已经在里面也返回 204。作品不存在返回 404。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 已在夹子里
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这个收藏夹（或不是你的），或作品不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: removeCollectionItem
+      tags: [身份]
+      summary: 从收藏夹移除作品
+      description: 不在里面也返回 204（幂等）。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 已移除
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这个收藏夹（或不是你的）
           content:
             application/json:
               schema:
@@ -5637,6 +5936,98 @@ components:
           maxLength: 500
         sort:
           type: integer
+
+    Collection:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, isPublic, isDefault, itemCount, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+        isPublic:
+          type: boolean
+        isDefault:
+          type: boolean
+        itemCount:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CollectionList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Collection'
+
+    CreateCollectionRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        description:
+          type: string
+          maxLength: 200
+        isPublic:
+          type: boolean
+
+    UpdateCollectionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        description:
+          type: string
+          maxLength: 200
+        isPublic:
+          type: boolean
+
+    CollectionItem:
+      type: object
+      additionalProperties: false
+      required: [demoSlug, title, coverUrl, addedAt]
+      properties:
+        demoSlug:
+          type: string
+        title:
+          type: string
+          nullable: true
+        coverUrl:
+          type: string
+          nullable: true
+        addedAt:
+          type: string
+          format: date-time
+
+    CollectionItemList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItem'
 
   securitySchemes:
     sessionCookie:

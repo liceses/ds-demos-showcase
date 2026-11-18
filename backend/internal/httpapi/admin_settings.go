@@ -125,7 +125,7 @@ func (h *Handler) UpdateSiteSetting(w http.ResponseWriter, r *http.Request, key 
 	if before != nil {
 		beforeJSON, _ = json.Marshal(before)
 	}
-	if err := h.queries.InsertEntityAuditLog(ctx, store.InsertEntityAuditLogParams{
+	if err := h.queries.InsertAuditLog(ctx, store.InsertAuditLogParams{
 		ActorID:    pgtype.Int8{Int64: account.ID, Valid: true},
 		ActorRole:  account.Role,
 		Action:     "update",

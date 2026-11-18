@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理，
- * 共 62 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹，
+ * 共 69 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -30,6 +30,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  Collection,
+  CollectionItemList,
+  CollectionList,
+  CreateCollectionRequest,
   EmailCodeRequest,
   Error,
   HistoryList,
@@ -43,6 +47,7 @@ import type {
   PublicProfile,
   RegisterAccepted,
   RegisterRequest,
+  UpdateCollectionRequest,
   UpdatePreferenceRequest,
   UpdateProfileRequest,
   VerifyEmailRequest,
@@ -782,6 +787,476 @@ export const getMe = async ( options?: RequestInit): Promise<getMeResponse> => {
 
   const data: getMeResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as getMeResponse
+}
+
+
+export type listMyCollectionsResponse200 = {
+  data: CollectionList
+  status: 200
+}
+
+export type listMyCollectionsResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type listMyCollectionsResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listMyCollectionsResponseSuccess = (listMyCollectionsResponse200) & {
+  headers: Headers;
+};
+export type listMyCollectionsResponseError = (listMyCollectionsResponse401 | listMyCollectionsResponse503) & {
+  headers: Headers;
+};
+
+export type listMyCollectionsResponse = (listMyCollectionsResponseSuccess | listMyCollectionsResponseError)
+
+export const getListMyCollectionsUrl = () => {
+
+
+
+
+  return `/api/v1/me/collections`
+}
+
+/**
+ * 返回自己的全部收藏夹（含默认夹），带条目数。默认夹永远私密（COL-002），
+ * 但这里只负责如实返回 `isDefault`，不替前端隐藏。
+ * @summary 我的收藏夹
+ */
+export const listMyCollections = async ( options?: RequestInit): Promise<listMyCollectionsResponse> => {
+
+  const res = await fetch(getListMyCollectionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listMyCollectionsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listMyCollectionsResponse
+}
+
+
+export type createCollectionResponse201 = {
+  data: Collection
+  status: 201
+}
+
+export type createCollectionResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type createCollectionResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type createCollectionResponse409 = {
+  data: Error
+  status: 409
+}
+
+export type createCollectionResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type createCollectionResponseSuccess = (createCollectionResponse201) & {
+  headers: Headers;
+};
+export type createCollectionResponseError = (createCollectionResponse400 | createCollectionResponse401 | createCollectionResponse409 | createCollectionResponse503) & {
+  headers: Headers;
+};
+
+export type createCollectionResponse = (createCollectionResponseSuccess | createCollectionResponseError)
+
+export const getCreateCollectionUrl = () => {
+
+
+
+
+  return `/api/v1/me/collections`
+}
+
+/**
+ * 同一账号下名字不能重复（409）。新夹子的可见性取 `isPublic`；不传按私密处理——
+ * 「默认公开」是偏好里的事，不是这个端点的默认值。
+ * @summary 新建收藏夹
+ */
+export const createCollection = async (createCollectionRequest: CreateCollectionRequest, options?: RequestInit): Promise<createCollectionResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getCreateCollectionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createCollectionRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createCollectionResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as createCollectionResponse
+}
+
+
+export type updateCollectionResponse200 = {
+  data: Collection
+  status: 200
+}
+
+export type updateCollectionResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type updateCollectionResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type updateCollectionResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type updateCollectionResponse409 = {
+  data: Error
+  status: 409
+}
+
+export type updateCollectionResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type updateCollectionResponseSuccess = (updateCollectionResponse200) & {
+  headers: Headers;
+};
+export type updateCollectionResponseError = (updateCollectionResponse400 | updateCollectionResponse401 | updateCollectionResponse404 | updateCollectionResponse409 | updateCollectionResponse503) & {
+  headers: Headers;
+};
+
+export type updateCollectionResponse = (updateCollectionResponseSuccess | updateCollectionResponseError)
+
+export const getUpdateCollectionUrl = (id: number,) => {
+
+
+
+
+  return `/api/v1/me/collections/${id}`
+}
+
+/**
+ * 只改自己的夹子；别人的夹子一律 404（不区分「不存在」与「不是你的」）。
+ * @summary 改收藏夹
+ */
+export const updateCollection = async (id: number,
+    updateCollectionRequest: UpdateCollectionRequest, options?: RequestInit): Promise<updateCollectionResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getUpdateCollectionUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateCollectionRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateCollectionResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as updateCollectionResponse
+}
+
+
+export type deleteCollectionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteCollectionResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type deleteCollectionResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type deleteCollectionResponse409 = {
+  data: Error
+  status: 409
+}
+
+export type deleteCollectionResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type deleteCollectionResponseSuccess = (deleteCollectionResponse204) & {
+  headers: Headers;
+};
+export type deleteCollectionResponseError = (deleteCollectionResponse401 | deleteCollectionResponse404 | deleteCollectionResponse409 | deleteCollectionResponse503) & {
+  headers: Headers;
+};
+
+export type deleteCollectionResponse = (deleteCollectionResponseSuccess | deleteCollectionResponseError)
+
+export const getDeleteCollectionUrl = (id: number,) => {
+
+
+
+
+  return `/api/v1/me/collections/${id}`
+}
+
+/**
+ * 默认夹不能删（409）：它是「第一次收藏」的落点，删了会逼着下一条路径重建它。
+ * @summary 删收藏夹
+ */
+export const deleteCollection = async (id: number, options?: RequestInit): Promise<deleteCollectionResponse> => {
+
+  const res = await fetch(getDeleteCollectionUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteCollectionResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as deleteCollectionResponse
+}
+
+
+export type listCollectionItemsResponse200 = {
+  data: CollectionItemList
+  status: 200
+}
+
+export type listCollectionItemsResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type listCollectionItemsResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type listCollectionItemsResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listCollectionItemsResponseSuccess = (listCollectionItemsResponse200) & {
+  headers: Headers;
+};
+export type listCollectionItemsResponseError = (listCollectionItemsResponse401 | listCollectionItemsResponse404 | listCollectionItemsResponse503) & {
+  headers: Headers;
+};
+
+export type listCollectionItemsResponse = (listCollectionItemsResponseSuccess | listCollectionItemsResponseError)
+
+export const getListCollectionItemsUrl = (id: number,) => {
+
+
+
+
+  return `/api/v1/me/collections/${id}/items`
+}
+
+/**
+ * 只列**现在还能打开**的作品？不：收藏是用户自己放的，作品下架后仍显示条目但页面会给出提示——这里如实返回条目，可见性判断留给详情页。
+ * @summary 收藏夹里的作品
+ */
+export const listCollectionItems = async (id: number, options?: RequestInit): Promise<listCollectionItemsResponse> => {
+
+  const res = await fetch(getListCollectionItemsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listCollectionItemsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listCollectionItemsResponse
+}
+
+
+export type addCollectionItemResponse204 = {
+  data: void
+  status: 204
+}
+
+export type addCollectionItemResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type addCollectionItemResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type addCollectionItemResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type addCollectionItemResponseSuccess = (addCollectionItemResponse204) & {
+  headers: Headers;
+};
+export type addCollectionItemResponseError = (addCollectionItemResponse401 | addCollectionItemResponse404 | addCollectionItemResponse503) & {
+  headers: Headers;
+};
+
+export type addCollectionItemResponse = (addCollectionItemResponseSuccess | addCollectionItemResponseError)
+
+export const getAddCollectionItemUrl = (id: number,
+    slug: string,) => {
+
+
+
+
+  return `/api/v1/me/collections/${id}/items/${slug}`
+}
+
+/**
+ * 幂等：已经在里面也返回 204。作品不存在返回 404。
+ * @summary 把作品放进收藏夹
+ */
+export const addCollectionItem = async (id: number,
+    slug: string, options?: RequestInit): Promise<addCollectionItemResponse> => {
+
+  const res = await fetch(getAddCollectionItemUrl(id,slug),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addCollectionItemResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as addCollectionItemResponse
+}
+
+
+export type removeCollectionItemResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeCollectionItemResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type removeCollectionItemResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type removeCollectionItemResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type removeCollectionItemResponseSuccess = (removeCollectionItemResponse204) & {
+  headers: Headers;
+};
+export type removeCollectionItemResponseError = (removeCollectionItemResponse401 | removeCollectionItemResponse404 | removeCollectionItemResponse503) & {
+  headers: Headers;
+};
+
+export type removeCollectionItemResponse = (removeCollectionItemResponseSuccess | removeCollectionItemResponseError)
+
+export const getRemoveCollectionItemUrl = (id: number,
+    slug: string,) => {
+
+
+
+
+  return `/api/v1/me/collections/${id}/items/${slug}`
+}
+
+/**
+ * 不在里面也返回 204（幂等）。
+ * @summary 从收藏夹移除作品
+ */
+export const removeCollectionItem = async (id: number,
+    slug: string, options?: RequestInit): Promise<removeCollectionItemResponse> => {
+
+  const res = await fetch(getRemoveCollectionItemUrl(id,slug),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: removeCollectionItemResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as removeCollectionItemResponse
 }
 
 

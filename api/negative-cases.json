@@ -17,6 +17,24 @@
         }
       }
     ],
+    "DELETE /api/v1/me/collections/{id}": [
+      {
+        "case": "默认收藏夹不能删（409）",
+        "test": {
+          "file": "backend/internal/httpapi/collections_integration_test.go",
+          "name": "TestIntegrationCollectionsDefaultAndIsolation"
+        }
+      }
+    ],
+    "DELETE /api/v1/me/collections/{id}/items/{slug}": [
+      {
+        "case": "不在夹子里也返回 204（幂等）",
+        "test": {
+          "file": "backend/internal/httpapi/collections_integration_test.go",
+          "name": "TestIntegrationCollectionsCRUD"
+        }
+      }
+    ],
     "GET /api/v1/admin/audit": [
       {
         "case": "筛选生效：每一行都满足 action 与 entityType",
@@ -262,6 +280,24 @@
         }
       }
     ],
+    "GET /api/v1/me/collections": [
+      {
+        "case": "未登录 401；列表只含自己的收藏夹",
+        "test": {
+          "file": "backend/internal/httpapi/collections_integration_test.go",
+          "name": "TestIntegrationCollectionsCRUD"
+        }
+      }
+    ],
+    "GET /api/v1/me/collections/{id}/items": [
+      {
+        "case": "别人的收藏夹条目 404",
+        "test": {
+          "file": "backend/internal/httpapi/collections_integration_test.go",
+          "name": "TestIntegrationCollectionsDefaultAndIsolation"
+        }
+      }
+    ],
     "GET /api/v1/me/history": [
       {
         "case": "没有会话时 401，不返回空列表当成功",
@@ -357,6 +393,22 @@
         "test": {
           "file": "backend/internal/httpapi/admin_classifications_integration_test.go",
           "name": "TestIntegrationAdminClassificationsListAndUpdate"
+        }
+      }
+    ],
+    "PATCH /api/v1/me/collections/{id}": [
+      {
+        "case": "别人的收藏夹返回 404，不区分不存在与不是你的",
+        "test": {
+          "file": "backend/internal/httpapi/collections_integration_test.go",
+          "name": "TestIntegrationCollectionsDefaultAndIsolation"
+        }
+      },
+      {
+        "case": "删掉后再改返回 404",
+        "test": {
+          "file": "backend/internal/httpapi/collections_integration_test.go",
+          "name": "TestIntegrationCollectionsCRUD"
         }
       }
     ],
@@ -675,6 +727,15 @@
         "test": {
           "file": "backend/internal/domain/demo/view_integration_test.go",
           "name": "TestIntegrationRecordViewDedupesPerDay"
+        }
+      }
+    ],
+    "POST /api/v1/me/collections": [
+      {
+        "case": "同名收藏夹 409，不静默建第二个",
+        "test": {
+          "file": "backend/internal/httpapi/collections_integration_test.go",
+          "name": "TestIntegrationCollectionsCRUD"
         }
       }
     ],
@@ -1142,6 +1203,22 @@
         "test": {
           "file": "backend/internal/httpapi/demo_types_integration_test.go",
           "name": "TestIntegrationListDemoTypes"
+        }
+      }
+    ],
+    "PUT /api/v1/me/collections/{id}/items/{slug}": [
+      {
+        "case": "重复加入幂等返回 204",
+        "test": {
+          "file": "backend/internal/httpapi/collections_integration_test.go",
+          "name": "TestIntegrationCollectionsCRUD"
+        }
+      },
+      {
+        "case": "作品不存在 404",
+        "test": {
+          "file": "backend/internal/httpapi/collections_integration_test.go",
+          "name": "TestIntegrationCollectionsCRUD"
         }
       }
     ],

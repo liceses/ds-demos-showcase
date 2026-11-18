@@ -77,10 +77,14 @@ VALUES ($1, $2, NULLIF($3::text, ''), $4);
 -- name: InsertAuditLog :exec
 -- 治理域 §5.2：actor 三列必须由服务端从会话取，调用方不能自报。
 -- before / after 只存关键字段的快照，不存整行（内容不进展）。
+--
+-- entity_type 必须由调用方给：这个查询以前把 'demo' 写死，模型导入的审计因此
+-- 把 model_id 记成了 demo 实体（2026-11-19 修正）。审计写入只有这一处。
 INSERT INTO audit_log (actor_type, actor_id, actor_role, action,
                        entity_type, entity_id, before, after, reason)
-VALUES ('user', sqlc.arg(actor_id), sqlc.arg(actor_role), sqlc.arg(action),
-        'demo', sqlc.arg(entity_id), sqlc.arg(before), sqlc.arg(after), sqlc.arg(reason));
+VALUES ('user', sqlc.arg(actor_id), sqlc.arg(actor_role), sqlc.arg(action)::text,
+        sqlc.arg(entity_type)::text, sqlc.arg(entity_id),
+        sqlc.arg(before)::jsonb, sqlc.arg(after)::jsonb, sqlc.arg(reason)::text);
 
 -- ---------- 发布（治理域 §4.3 的 demo.publish）----------
 

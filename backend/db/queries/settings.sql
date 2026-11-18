@@ -70,11 +70,3 @@ SET value = EXCLUDED.value,
     updated_at = now(),
     updated_by = EXCLUDED.updated_by
 RETURNING id, value_type, value;
-
--- name: InsertEntityAuditLog :exec
--- 通用实体审计：entity_type 由调用方给（account / setting / …），actor 三列必须从会话取。
-INSERT INTO audit_log (actor_type, actor_id, actor_role, action,
-                       entity_type, entity_id, before, after, reason)
-VALUES ('user', sqlc.arg(actor_id), sqlc.arg(actor_role), sqlc.arg(action)::text,
-        sqlc.arg(entity_type)::text, sqlc.arg(entity_id),
-        sqlc.arg(before)::jsonb, sqlc.arg(after)::jsonb, sqlc.arg(reason)::text);

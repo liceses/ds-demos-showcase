@@ -159,7 +159,7 @@ func (h *Handler) UpdateAdminClassification(w http.ResponseWriter, r *http.Reque
 
 	beforeJSON, _ := json.Marshal(map[string]any{"label": current.Label, "description": current.Description, "sort": current.Sort})
 	afterJSON, _ := json.Marshal(map[string]any{"label": label, "description": description, "sort": sort})
-	if err := h.queries.InsertEntityAuditLog(ctx, store.InsertEntityAuditLogParams{
+	if err := h.queries.InsertAuditLog(ctx, store.InsertAuditLogParams{
 		ActorID:    pgtype.Int8{Int64: account.ID, Valid: true},
 		ActorRole:  account.Role,
 		Action:     "update",

@@ -402,6 +402,84 @@
         "optional": false
       }
     },
+    "Collection": {
+      "createdAt": {
+        "type": "time.Time",
+        "optional": false
+      },
+      "description": {
+        "type": "string",
+        "optional": false
+      },
+      "id": {
+        "type": "int64",
+        "optional": false
+      },
+      "isDefault": {
+        "type": "bool",
+        "optional": false
+      },
+      "isPublic": {
+        "type": "bool",
+        "optional": false
+      },
+      "itemCount": {
+        "type": "int",
+        "optional": false
+      },
+      "name": {
+        "type": "string",
+        "optional": false
+      },
+      "updatedAt": {
+        "type": "time.Time",
+        "optional": false
+      }
+    },
+    "CollectionItem": {
+      "addedAt": {
+        "type": "time.Time",
+        "optional": false
+      },
+      "coverUrl": {
+        "type": "string",
+        "optional": true
+      },
+      "demoSlug": {
+        "type": "string",
+        "optional": false
+      },
+      "title": {
+        "type": "string",
+        "optional": true
+      }
+    },
+    "CollectionItemList": {
+      "items": {
+        "type": "[]CollectionItem",
+        "optional": false
+      }
+    },
+    "CollectionList": {
+      "items": {
+        "type": "[]Collection",
+        "optional": false
+      }
+    },
+    "CreateCollectionRequest": {
+      "description": {
+        "type": "string",
+        "optional": true
+      },
+      "isPublic": {
+        "type": "bool",
+        "optional": true
+      },
+      "name": {
+        "type": "string",
+        "optional": false
+      }
+    },
     "DemoAuthor": {
       "displayName": {
         "type": "string",
@@ -1782,6 +1860,20 @@
         "optional": true
       }
     },
+    "UpdateCollectionRequest": {
+      "description": {
+        "type": "string",
+        "optional": true
+      },
+      "isPublic": {
+        "type": "bool",
+        "optional": true
+      },
+      "name": {
+        "type": "string",
+        "optional": true
+      }
+    },
     "UpdatePreferenceRequest": {
       "key": {
         "type": "string",
@@ -2350,6 +2442,41 @@
     "GET /api/v1/me": {
       "method": "GetMe",
       "pathParams": 0,
+      "params": null
+    },
+    "GET /api/v1/me/collections": {
+      "method": "ListMyCollections",
+      "pathParams": 0,
+      "params": null
+    },
+    "POST /api/v1/me/collections": {
+      "method": "CreateCollection",
+      "pathParams": 0,
+      "params": null
+    },
+    "DELETE /api/v1/me/collections/{id}": {
+      "method": "DeleteCollection",
+      "pathParams": 1,
+      "params": null
+    },
+    "PATCH /api/v1/me/collections/{id}": {
+      "method": "UpdateCollection",
+      "pathParams": 1,
+      "params": null
+    },
+    "GET /api/v1/me/collections/{id}/items": {
+      "method": "ListCollectionItems",
+      "pathParams": 1,
+      "params": null
+    },
+    "DELETE /api/v1/me/collections/{id}/items/{slug}": {
+      "method": "RemoveCollectionItem",
+      "pathParams": 2,
+      "params": null
+    },
+    "PUT /api/v1/me/collections/{id}/items/{slug}": {
+      "method": "AddCollectionItem",
+      "pathParams": 2,
       "params": null
     },
     "GET /api/v1/me/demos": {

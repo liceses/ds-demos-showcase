@@ -1,1 +1,7 @@
 * text=auto eol=lf
+
+# cmd.exe 解析 .bat 对行尾敏感：LF 会让 goto 标签与 %VAR% 展开错位，
+# 所以这两个扩展名固定 CRLF（.ps1 交给 PowerShell 7，LF 没问题）。
+*.bat text eol=crlf
+*.cmd text eol=crlf
+

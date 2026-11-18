@@ -309,7 +309,7 @@ export function SearchPage() {
               >
                 <Link
                   className="font-medium underline-offset-2 hover:underline"
-                  to={`/demos?${item.dimension}=${encodeURIComponent(item.slug)}`}
+                  to={`/classifications/${item.dimension}/${encodeURIComponent(item.slug)}`}
                 >
                   {item.label}
                 </Link>

@@ -115,7 +115,7 @@ describe('SearchPage', () => {
     );
     expect(screen.getByRole('link', { name: '钢琴' })).toHaveAttribute(
       'href',
-      '/demos?subject=%E9%92%A2%E7%90%B4',
+      '/classifications/subject/%E9%92%A2%E7%90%B4',
     );
     expect(screen.getByRole('link', { name: /在作品库里继续看/ })).toHaveAttribute(
       'href',

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
+	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
 
@@ -70,6 +71,10 @@ func (h *Handler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 
 	account, err := h.identity.Me(ctx, readSessionCookie(r))
 	if err != nil {
+		if errors.Is(err, identity.ErrUnauthorized) {
+			writeSessionRequired(w)
+			return
+		}
 		h.writeIdentityError(w, err)
 		return
 	}
@@ -111,6 +116,10 @@ func (h *Handler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 
 	account, err := h.identity.Me(ctx, readSessionCookie(r))
 	if err != nil {
+		if errors.Is(err, identity.ErrUnauthorized) {
+			writeSessionRequired(w)
+			return
+		}
 		h.writeIdentityError(w, err)
 		return
 	}

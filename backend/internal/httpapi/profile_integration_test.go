@@ -297,5 +297,9 @@ func TestIntegrationMyProfileRequiresSession(t *testing.T) {
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("%s 未登录应 401，got %d", method, rec.Code)
 		}
+		// 会话端点的 401 说「请先登录」，不是登录表单那句「邮箱或密码不对」。
+		if !strings.Contains(rec.Body.String(), "请先登录") {
+			t.Fatalf("%s 的 401 文案不对: %s", method, rec.Body.String())
+		}
 	}
 }

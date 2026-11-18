@@ -166,8 +166,8 @@ describe('模型页', () => {
     renderPage('nope');
 
     await waitFor(() => expect(screen.getByText('没有这个模型')).toBeInTheDocument());
-    // 出口是作品库：模型目录页还没做，指向 `/models` 会 404。
-    expect(screen.getByRole('link', { name: '去作品库' })).toHaveAttribute('href', '/demos');
+    // 出口是模型目录：模型页 404 时，读者要找的是同类的另一条，而不是作品库。
+    expect(screen.getByRole('link', { name: '去模型目录' })).toHaveAttribute('href', '/models');
   });
 
   it('接口失败时显示错误并允许重试', async () => {

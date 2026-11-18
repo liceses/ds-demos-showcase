@@ -1455,6 +1455,15 @@ type SubmissionResult struct {
 // SubmissionResultModerationState defines model for SubmissionResult.ModerationState.
 type SubmissionResultModerationState string
 
+// UpdateProfileRequest 只带要改的字段。两个字段都可省略——省略即保持不变。
+type UpdateProfileRequest struct {
+	// Bio 个人简介；空串表示清空
+	Bio *string `json:"bio,omitempty"`
+
+	// DisplayName 昵称；空串表示回退成用户名显示
+	DisplayName *string `json:"displayName,omitempty"`
+}
+
 // VerifyEmailRequest defines model for VerifyEmailRequest.
 type VerifyEmailRequest struct {
 	Code  string              `json:"code"`
@@ -1778,3 +1787,6 @@ type UpdateDemoMultipartRequestBody UpdateDemoMultipartBody
 
 // PutDemoRatingJSONRequestBody defines body for PutDemoRating for application/json ContentType.
 type PutDemoRatingJSONRequestBody = DemoRatingInput
+
+// UpdateMyProfileJSONRequestBody defines body for UpdateMyProfile for application/json ContentType.
+type UpdateMyProfileJSONRequestBody = UpdateProfileRequest

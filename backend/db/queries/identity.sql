@@ -274,3 +274,26 @@ JOIN accounts a ON a.id = p.account_id
 LEFT JOIN avatars av ON av.account_id = p.account_id
 WHERE lower(p.username) = lower(sqlc.arg(username)::text)
   AND a.status <> 'deleted';
+-- name: GetMyProfile :one
+-- 本人资料页要读的东西：与 GetPublicProfile 同一个形状，只是按 sub 而不是 username 定位。
+-- 用 JOIN 而不是 LEFT JOIN：资料行缺失是数据不一致，应当在 handler 里变成 404，
+-- 而不是悄悄返回一份「用户名空、昵称空」的假资料。
+SELECT p.username, p.display_name, p.bio,
+       COALESCE(av.url, '')::text AS avatar_url,
+       a.created_at
+FROM accounts a
+JOIN profiles p ON p.account_id = a.id
+LEFT JOIN avatars av ON av.account_id = a.id
+WHERE a.sub = sqlc.arg(sub)::text
+  AND a.status <> 'deleted';
+
+-- name: UpdateMyProfile :exec
+-- 只改昵称与简介：username 是作者页地址的一部分，改名等于让所有链接失效。
+-- updated_at 由这里刷新——它同时是「资料最近什么时候改过」的唯一出处。
+UPDATE profiles p
+SET display_name = sqlc.arg(display_name)::text,
+    bio = sqlc.arg(bio)::text,
+    updated_at = now()
+FROM accounts a
+WHERE a.sub = sqlc.arg(sub)::text
+  AND p.account_id = a.id;

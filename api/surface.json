@@ -1314,6 +1314,16 @@
         "optional": false
       }
     },
+    "UpdateProfileRequest": {
+      "bio": {
+        "type": "string",
+        "optional": true
+      },
+      "displayName": {
+        "type": "string",
+        "optional": true
+      }
+    },
     "VerifyEmailRequest": {
       "code": {
         "type": "string",
@@ -1791,6 +1801,16 @@
       "method": "ListMyDemos",
       "pathParams": 0,
       "params": "ListMyDemosParams"
+    },
+    "GET /api/v1/me/profile": {
+      "method": "GetMyProfile",
+      "pathParams": 0,
+      "params": null
+    },
+    "PATCH /api/v1/me/profile": {
+      "method": "UpdateMyProfile",
+      "pathParams": 0,
+      "params": null
     },
     "GET /api/v1/models": {
       "method": "ListModels",

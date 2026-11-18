@@ -460,6 +460,41 @@ func (q *Queries) GetMeBySession(ctx context.Context, id string) (GetMeBySession
 	return i, err
 }
 
+const getMyProfile = `-- name: GetMyProfile :one
+SELECT p.username, p.display_name, p.bio,
+       COALESCE(av.url, '')::text AS avatar_url,
+       a.created_at
+FROM accounts a
+JOIN profiles p ON p.account_id = a.id
+LEFT JOIN avatars av ON av.account_id = a.id
+WHERE a.sub = $1::text
+  AND a.status <> 'deleted'
+`
+
+type GetMyProfileRow struct {
+	Username    string
+	DisplayName string
+	Bio         string
+	AvatarUrl   string
+	CreatedAt   pgtype.Timestamptz
+}
+
+// 本人资料页要读的东西：与 GetPublicProfile 同一个形状，只是按 sub 而不是 username 定位。
+// 用 JOIN 而不是 LEFT JOIN：资料行缺失是数据不一致，应当在 handler 里变成 404，
+// 而不是悄悄返回一份「用户名空、昵称空」的假资料。
+func (q *Queries) GetMyProfile(ctx context.Context, sub string) (GetMyProfileRow, error) {
+	row := q.db.QueryRow(ctx, getMyProfile, sub)
+	var i GetMyProfileRow
+	err := row.Scan(
+		&i.Username,
+		&i.DisplayName,
+		&i.Bio,
+		&i.AvatarUrl,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getPasswordResetTarget = `-- name: GetPasswordResetTarget :one
 
 SELECT a.id, a.sub, a.status, p.username, p.display_name, e.email
@@ -682,6 +717,29 @@ type SetAccountRoleParams struct {
 // 表现为「这个人什么权限都没有」而不是「配置错了」。
 func (q *Queries) SetAccountRole(ctx context.Context, arg SetAccountRoleParams) error {
 	_, err := q.db.Exec(ctx, setAccountRole, arg.Role, arg.ID)
+	return err
+}
+
+const updateMyProfile = `-- name: UpdateMyProfile :exec
+UPDATE profiles p
+SET display_name = $1::text,
+    bio = $2::text,
+    updated_at = now()
+FROM accounts a
+WHERE a.sub = $3::text
+  AND p.account_id = a.id
+`
+
+type UpdateMyProfileParams struct {
+	DisplayName string
+	Bio         string
+	Sub         string
+}
+
+// 只改昵称与简介：username 是作者页地址的一部分，改名等于让所有链接失效。
+// updated_at 由这里刷新——它同时是「资料最近什么时候改过」的唯一出处。
+func (q *Queries) UpdateMyProfile(ctx context.Context, arg UpdateMyProfileParams) error {
+	_, err := q.db.Exec(ctx, updateMyProfile, arg.DisplayName, arg.Bio, arg.Sub)
 	return err
 }
 

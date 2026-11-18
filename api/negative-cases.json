@@ -127,6 +127,15 @@
         }
       }
     ],
+    "GET /api/v1/me/profile": [
+      {
+        "case": "没有会话时 401，不返回空资料",
+        "test": {
+          "file": "backend/internal/httpapi/profile_integration_test.go",
+          "name": "TestIntegrationMyProfileRequiresSession"
+        }
+      }
+    ],
     "GET /api/v1/models": [
       {
         "case": "目录默认出全部状态，status 字段不是常量；?status= 能筛",
@@ -165,6 +174,22 @@
         "test": {
           "file": "backend/internal/httpapi/handlers_test.go",
           "name": "TestHealthzDatabaseDownDoesNotLeak"
+        }
+      }
+    ],
+    "PATCH /api/v1/me/profile": [
+      {
+        "case": "没有会话时 401",
+        "test": {
+          "file": "backend/internal/httpapi/profile_integration_test.go",
+          "name": "TestIntegrationMyProfileRequiresSession"
+        }
+      },
+      {
+        "case": "昵称超过 50 字返回 400，不静默截断",
+        "test": {
+          "file": "backend/internal/httpapi/profile_integration_test.go",
+          "name": "TestIntegrationMyProfileUpdate"
         }
       }
     ],

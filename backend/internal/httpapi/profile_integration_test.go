@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -195,5 +196,106 @@ func TestIntegrationListDemosByAuthor(t *testing.T) {
 	}
 	if empty.Total != 0 {
 		t.Fatalf("未知作者应为 0 条，实际 %d", empty.Total)
+	}
+}
+
+// ---- 本人资料读写（GET/PATCH /api/v1/me/profile）----
+
+func myProfileCall(t *testing.T, h *Handler, method, body, cookie string) *httptest.ResponseRecorder {
+	t.Helper()
+	var r *http.Request
+	if body == "" {
+		r = httptest.NewRequest(method, "/api/v1/me/profile", nil)
+	} else {
+		r = httptest.NewRequest(method, "/api/v1/me/profile", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+	}
+	if cookie != "" {
+		r.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie})
+	}
+	rec := httptest.NewRecorder()
+	NewRouter(h, nil, nil).ServeHTTP(rec, r)
+	return rec
+}
+
+func TestIntegrationMyProfileUpdate(t *testing.T) {
+	h, _, pool := newSortHandler(t)
+	const sid = "it-session-profile-aaaaaaaaaaaaaaaa"
+	seedMe(t, pool, sid)
+
+	rec := myProfileCall(t, h, http.MethodGet, "", sid)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("读取本人资料应 200，got %d: %s", rec.Code, rec.Body.String())
+	}
+	var profile api.PublicProfile
+	if err := json.Unmarshal(rec.Body.Bytes(), &profile); err != nil {
+		t.Fatalf("解析本人资料失败: %v", err)
+	}
+	if profile.Username != "it-me" || profile.DisplayName != "集成测试" {
+		t.Fatalf("本人资料不对: %+v", profile)
+	}
+	if profile.AvatarUrl != nil {
+		t.Fatalf("没上传过头像时 avatarUrl 应为 null")
+	}
+
+	// 只改昵称：简介必须保持（PATCH 语义是「省略即不变」）。
+	rec = myProfileCall(t, h, http.MethodPatch, `{"displayName":"新昵称"}`, sid)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("改昵称应 200，got %d: %s", rec.Code, rec.Body.String())
+	}
+	var afterName api.PublicProfile
+	if err := json.Unmarshal(rec.Body.Bytes(), &afterName); err != nil {
+		t.Fatalf("解析改后资料失败: %v", err)
+	}
+	if afterName.DisplayName != "新昵称" || afterName.Bio != "" {
+		t.Fatalf("只改昵称时简介不该被顺手清掉/写脏: %+v", afterName)
+	}
+
+	// 再只改简介：昵称保持上一次写进去的值。
+	rec = myProfileCall(t, h, http.MethodPatch, `{"bio":"写一句简介。"}`, sid)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("改简介应 200，got %d: %s", rec.Code, rec.Body.String())
+	}
+	var afterBio api.PublicProfile
+	if err := json.Unmarshal(rec.Body.Bytes(), &afterBio); err != nil {
+		t.Fatalf("解析改后资料失败: %v", err)
+	}
+	if afterBio.DisplayName != "新昵称" || afterBio.Bio != "写一句简介。" {
+		t.Fatalf("只改简介时不昵称应保持不变: %+v", afterBio)
+	}
+
+	// 超长昵称 400（契约 maxLength 50）。
+	long, err := json.Marshal(map[string]string{"displayName": strings.Repeat("字", 51)})
+	if err != nil {
+		t.Fatalf("拼请求体失败: %v", err)
+	}
+	rec = myProfileCall(t, h, http.MethodPatch, string(long), sid)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("超长昵称应 400，got %d", rec.Code)
+	}
+
+	// 改完之后再读一次：写和读必须看到同一份资料。
+	rec = myProfileCall(t, h, http.MethodGet, "", sid)
+	var reread api.PublicProfile
+	if err := json.Unmarshal(rec.Body.Bytes(), &reread); err != nil {
+		t.Fatalf("解析重读资料失败: %v", err)
+	}
+	if reread.DisplayName != "新昵称" || reread.Bio != "写一句简介。" {
+		t.Fatalf("写后重读不一致: %+v", reread)
+	}
+}
+
+func TestIntegrationMyProfileRequiresSession(t *testing.T) {
+	h, _, _ := newSortHandler(t)
+
+	for _, method := range []string{http.MethodGet, http.MethodPatch} {
+		body := ""
+		if method == http.MethodPatch {
+			body = `{"bio":"x"}`
+		}
+		rec := myProfileCall(t, h, method, body, "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("%s 未登录应 401，got %d", method, rec.Code)
+		}
 	}
 }

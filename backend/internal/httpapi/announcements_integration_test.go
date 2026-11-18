@@ -35,6 +35,10 @@ func TestIntegrationAnnouncementsLifecycle(t *testing.T) {
 	h, _, pool := newSortHandler(t)
 	const sid = "it-session-ann-aaaaaaaaaaaaaaaaa"
 	seedMe(t, pool, sid)
+	// 公告不随 seedMe 清空：别的用例留下的已发布公告会让「草稿不该公开」误判。
+	if _, err := pool.Exec(context.Background(), "DELETE FROM announcements"); err != nil {
+		t.Fatalf("清理公告失败: %v", err)
+	}
 
 	// 新建草稿。
 	rec := annCall(t, h, http.MethodPost, "/api/v1/admin/announcements", mustJSON(t, map[string]any{"title": "维护通知", "body": "今晚维护"}), sid)

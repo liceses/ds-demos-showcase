@@ -9,8 +9,8 @@
 
 双击仓库根目录的 `start-demo.bat`，它会：
 
-1. 在 `%TEMP%\demo-kit-run\src` 建一个 detached worktree，指向 `origin/dev`
-   （**默认不是当前分支**，原因见第三节）；worktree 不重复装依赖，
+1. 用**当前检出**的代码（默认；要看 `origin/dev` 那批验收环境时用 `-Ref origin/dev`，
+   它会建 detached worktree 到 `%TEMP%\demo-kit-run\src`）。worktree 里不重复装依赖，
    `web/node_modules` 用 Junction 借当前检出。
 2. 重建库 `deepem_verify`（`-KeepData` 可跳过），跑基线 + 31 条迁移，灌开发种子。
 3. 用 `cmd/admin-grant` 建两个账号——口令由真代码做 argon2 哈希，
@@ -26,7 +26,7 @@
     start-demo.bat status
     start-demo.bat db
     start-demo.bat -KeepData
-    start-demo.bat -Current
+    start-demo.bat -Ref origin/dev
 
 只给 `-` 开头的参数时，动作按 `up` 跑。自动跑不想停住：先 `set DEMO_KIT_NO_PAUSE=1`。
 
@@ -47,8 +47,8 @@
 
 | 参数 | 含义 |
 | --- | --- |
-| `-Ref <提交或分支>` | 用哪个提交起，默认 `origin/dev`；建 worktree 到 `%TEMP%\demo-kit-run\src` |
-| `-Current` | 改编当前检出，不建 worktree |
+| `-Ref <提交或分支>` | 另建 detached worktree（`%TEMP%\demo-kit-run\src`）；验收那批用 `-Ref origin/dev` |
+| `-Current` | 用当前检出（默认行为；为兼容旧命令保留） |
 | `-Src <目录>` | 直接用一个已存在的检出 |
 | `-Fetch` | 先 `git fetch --prune origin`（worktree 模式） |
 | `-Refresh` | 已建过 worktree 时，把它切到 `-Ref` 的最新提交 |
@@ -60,14 +60,15 @@
 于是你以为起来了，其实打开的是旧环境（2026-11-18 就踩过一次）。
 换端口也行：`$env:PORT=6080; $env:WEB_PORT=6173; pwsh -File scripts/demo-kit/env.ps1 up`。
 
-## 三、源码默认是 origin/dev，不是当前分支
+## 三、源码默认是当前检出
 
-搭这套环境时主检出在 `refactor/migrate-run`（27 条迁移），而这批功能在 `origin/dev`
-（31 条迁移）上；夹具写的是新形状（`model_offerings.authority`、合并链、版本复合外键……）。
-所以默认行为是**建 worktree 编 origin/dev**，与 `.dsh` 里原来那条命令完全一致。
+双击 / 不带参数跑 `up` 时，编的是**当前检出的代码**——你改哪份就编哪份。
+要验 `origin/dev` 上那批模型指代实现（#419–#469，31 条迁移），用 `-Ref origin/dev`
+另建 detached worktree。
 
-要编你手头这份代码，加 `-Current`。注意：当前分支没有这批迁移时，夹具那一步会失败——
-那不是脚本坏了，是用错了源码。
+**当前检出没有这批迁移时**（比如 `refactor/migrate-run` 只有 27 条），脚本只跳过验收夹具：
+迁移、种子、账号、编后端、起三个进程照常做——站点本身可用；`verify.ps1` 会当场说明
+「库里没有夹具」并退出 1，而不是让 11 条检查逐条 FAIL 成「好像功能全坏了」。
 
 ## 四、配置（仓库里不写本机路径）
 
@@ -157,12 +158,12 @@ API 会直接 panic，所以这一步不能省。
 
 ## 九、已知边界
 
-1. **默认源码是 origin/dev 的 worktree**，不是当前分支；要编当前代码加 `-Current`。
+1. **默认编当前检出**；验收环境用 `-Ref origin/dev`（worktree 在 `%TEMP%\demo-kit-run\src`）。
 2. worktree 里的 `web/node_modules` 是 Junction，指向当前检出的那份；当前检出没装依赖就会失败。
-3. 默认 worktree 模式下，vite 的命令行里带 `demo-kit-run`，`stop` 能按命令行认出来；
+3. 当前检出模式下，vite 的命令行里没有 `demo-kit-run`，`stop` 靠 `pids.json` 认它；
    如果 pids.json 被删了，`stop` 只能停掉 api 与目录夹具，vite 要手工 `taskkill`
    （`status` 会告诉你端口的占用者是谁）。
-4. 夹具写的是这批迁移之后的数据库形状；对着更老的库跑 `up`，迁移或夹具会失败。
+4. 夹具写的是这批迁移之后的数据库形状；当前检出缺这批迁移时脚本会**跳过夹具**（不是失败）。
 5. 模型页的「来源分布」读的是 `demo_models`，不是 `model_offerings`——端点上报的版本信息
    目前只在作品详情里体现。
 6. `pinning='rolling'` 还没有写入方；包体积超限（DEMO-003）仍是直接 413，没有转管理员审批。
@@ -173,5 +174,5 @@ API 会直接 panic，所以这一步不能省。
 - 库凭据改为**单一出处**（`scripts/dev-lib.mjs` 的 `DEV_USER` / `DEV_PASS`），不再抄第二份。
 - 两把密钥改为读 / 补写 `.env.local`（与 `scripts/dev.mjs` 同一套读法），不再写死在脚本里。
 - 账号口令改为可复现的本地演示口令，写在 `demo-accounts.psd1`。
-- 源码默认仍是 `origin/dev` 的 worktree，但增加了 `-Current`，并支持 `-Src`。
+- 源码默认改为**当前检出**；`-Ref origin/dev` 另建 worktree（验收那批），`-Src` 用现成检出。
 - 加了根目录的 `start-demo.bat` / `stop-demo.bat`（CRLF，双击即用）。

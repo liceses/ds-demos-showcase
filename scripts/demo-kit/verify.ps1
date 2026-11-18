@@ -103,6 +103,17 @@ function Query-Scalar {
     return $r.Out.Trim()
 }
 
+# 这套检查依赖验收夹具（demo-* 作品）。当前检出没有 #419–#469 的迁移时，env.ps1 会跳过夹具，
+# 此时直接说清楚要换源码，而不是让 11 条检查逐条 FAIL 成「好像功能全坏了」。
+$fixtureCount = -1
+try { $fixtureCount = [int](Query-Scalar "select count(*) from demos where slug like 'demo-%'") } catch { $fixtureCount = -1 }
+if ($fixtureCount -ne 3) {
+    Write-Host ('库里没有验收夹具（demo-* 作品 ' + $fixtureCount + ' 件）。') -ForegroundColor Yellow
+    Write-Host '  这套检查要在验收环境上跑：pwsh -File scripts/demo-kit/env.ps1 up -Ref origin/dev' -ForegroundColor Yellow
+    Write-Host '  当前检出的库没有这批迁移，env.ps1 会跳过夹具（站点本身仍可用）。' -ForegroundColor Yellow
+    exit 1
+}
+
 Write-Host ''
 Write-Host 'demo-kit 验收（接口级）' -ForegroundColor Cyan
 Write-Host ('后端 ' + $Base + ' · 库 ' + $DbName + ' · 包 ' + $Package) -ForegroundColor DarkGray

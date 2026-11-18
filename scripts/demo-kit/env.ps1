@@ -14,19 +14,18 @@
       pwsh -File scripts/demo-kit/env.ps1 stop      停掉本脚本起的进程（别人的不动）
       pwsh -File scripts/demo-kit/env.ps1 db        只重建库（迁移 + 账号 + 夹具）
 
-  源码从哪来（默认验的是 origin/dev 那批代码，不是当前分支）：
-      默认            —— 在 %TEMP%\demo-kit-run\src 建一个指向 origin/dev 的 detached
-                         worktree。与 .dsh 里原来那条命令一致：当时主检出的分支只有
-                         27 个迁移，而验收夹具写的是 31 个迁移之后才有的形状。
-      -Current        —— 改编当前检出（改的哪份代码就编哪份）。
-      -Ref <提交>     —— 换一个提交 / 分支建 worktree。
+  源码从哪来（默认编当前检出）：
+      默认            —— 当前检出的代码：你改哪份就编哪份。
+      -Ref <提交>     —— 另建 detached worktree 到 %TEMP%\demo-kit-run\src。
+                         验收 #419–#469 那批用 -Ref origin/dev。
+      -Current        —— 显式说「用当前检出」，等价于默认；为兼容旧命令保留。
       -Src D:\path    —— 直接用一个已存在的检出。
 
   可选参数：
-      -Ref <提交或分支>   默认 origin/dev；见上
+      -Ref <提交或分支>   给了才建 worktree；验收那批用 -Ref origin/dev
       -Src <目录>         用现成的检出
-      -Current            改编当前检出，不建 worktree
-      -Fetch              先 git fetch --prune origin（只在 worktree 模式下生效）
+      -Current            用当前检出（默认行为；为兼容保留）
+      -Fetch              先 git fetch --prune origin（只在 -Ref 模式下生效）
       -Refresh            已建过 worktree 时把它切到 -Ref 的最新提交
       -KeepData           不重建库，只补迁移与夹具
       -NoBuild            不重编后端，直接用上次的 api.exe
@@ -37,7 +36,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('up', 'status', 'stop', 'db')]
     [string]$Action = 'status',
-    [string]$Ref = 'origin/dev',
+    [string]$Ref = '',
     [string]$Src = '',
     [switch]$Current,
     [switch]$Fetch,
@@ -48,6 +47,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
+
+if ($Current -and $Ref) { throw '-Current 与 -Ref 不能同时用：默认就是当前检出，要建 worktree 就去掉 -Current。' }
 
 # ---------- 进程 ----------
 function Read-Pids {
@@ -134,11 +135,12 @@ function Ensure-Src {
         return
     }
 
-    if ($Current) {
-        # 验收夹具写的是这批功能（#419–#469）的形状。当前分支没有这些迁移时，
-        # 夹具那一步会失败——那不是脚本坏了，是用错了源码（这时该用默认的 origin/dev）。
+    if (-not $Ref) {
+        # 默认就是当前检出。验收夹具要的那批迁移不在当前分支时，Invoke-Db 会跳过夹具，
+        # 而不是让整次 up 失败（由 Test-AcceptanceSchema 判定）。
+        if ($Fetch -or $Refresh) { Say '  -Fetch / -Refresh 只在 -Ref 模式下有用，本次忽略' 'Yellow' }
         $script:SrcDir = $Repo
-        Say "· 用当前检出 $Repo（-Current）" 'DarkGray'
+        Say "· 用当前检出 $Repo" 'Gray'
         Link-NodeModules
         return
     }
@@ -198,6 +200,17 @@ function Show-Src([string]$InDir = '') {
     Say "  $subject" 'DarkGray'
 }
 
+# 验收夹具写的是 #419–#469 之后才有的列。当前检出没有这批迁移时，别把整次 up 拖垮：
+# 只跳过夹具，站点照常起来。判据用 information_schema 而不是数迁移条数——迁移号会漂，
+# 列名是这批留下的、可判的痕迹。
+function Test-AcceptanceSchema {
+    $sql = "select count(*) from information_schema.columns where table_schema = 'public' and (" +
+           "(table_name = 'model_offerings' and column_name = 'checkpoint_id') or " +
+           "(table_name = 'models' and column_name = 'merged_into_id') or " +
+           "(table_name = 'demo_revision_models' and column_name = 'checkpoint_id'))"
+    return ((Psql-Scalar $sql) -eq '3')
+}
+
 # ---------- 建库 ----------
 function Invoke-Db {
     $adminUrl = Get-AdminDbUrl
@@ -236,16 +249,22 @@ function Invoke-Db {
     Say '· 建两个验收账号' 'DarkGray'
     Grant-Accounts
 
-    Put-FixtureBlob
+    if (Test-AcceptanceSchema) {
+        Put-FixtureBlob
 
-    Say '· 写夹具（合并链 / 别名 / 版本 / 三件已发布作品）' 'DarkGray'
-    $blob = Get-FileHash -LiteralPath (Join-Path $Kit 'sample.html') -Algorithm SHA256
-    $blobHex = $blob.Hash.ToLowerInvariant()
-    $manifest = Get-ManifestHash 'index.html' $blobHex
-    $r = Invoke-Psql -Url $kitUrl -SqlArgs @('-w', '-v', 'ON_ERROR_STOP=1',
-        '-v', ("blob=" + $blobHex), '-v', ("manifest=" + $manifest),
-        '-f', (Join-Path $Kit 'fixtures.sql'))
-    if ($r.Code -ne 0) { throw ('夹具失败：' + $r.Err.Trim()) }
+        Say '· 写夹具（合并链 / 别名 / 版本 / 三件已发布作品）' 'DarkGray'
+        $blob = Get-FileHash -LiteralPath (Join-Path $Kit 'sample.html') -Algorithm SHA256
+        $blobHex = $blob.Hash.ToLowerInvariant()
+        $manifest = Get-ManifestHash 'index.html' $blobHex
+        $r = Invoke-Psql -Url $kitUrl -SqlArgs @('-w', '-v', 'ON_ERROR_STOP=1',
+            '-v', ("blob=" + $blobHex), '-v', ("manifest=" + $manifest),
+            '-f', (Join-Path $Kit 'fixtures.sql'))
+        if ($r.Code -ne 0) { throw ('夹具失败：' + $r.Err.Trim()) }
+    } else {
+        Say '· 跳过验收夹具：这个库还没有 #419–#469 带来的列' 'Yellow'
+        Say '  当前检出没有这批迁移（27 条基线之后的那几条）。验收环境：pwsh -File scripts/demo-kit/env.ps1 up -Ref origin/dev' 'Yellow'
+    }
+
 
     $accounts = Psql-Scalar 'select count(*) from accounts'
     $models   = Psql-Scalar 'select count(*) from models'
@@ -393,7 +412,7 @@ function Start-All {
     Say "环境就绪：$WebBase" 'Green'
     Say "  后端 $ApiBase · 目录夹具 $CatalogUrl · 库 $DbName" 'Gray'
     Say '  账号 demo-author / demo-admin（口令见 scripts/demo-kit/README.md）' 'Gray'
-    Say '  验收：pwsh -File scripts/demo-kit/verify.ps1' 'Gray'
+    Say '  验收（需要 -Ref origin/dev 起的库）：pwsh -File scripts/demo-kit/verify.ps1' 'Gray'
     Say "  日志：$RunDir" 'DarkGray'
 }
 
@@ -431,7 +450,8 @@ function Show-Status {
             $demos   = Psql-Scalar 'select count(*) from demos'
             $models  = Psql-Scalar 'select count(*) from models'
             $accounts = Psql-Scalar 'select count(*) from accounts'
-            $endpoint = Psql-Scalar "select count(*) from model_offerings where authority='endpoint'"
+            $endpoint = '不可读'
+            try { $endpoint = Psql-Scalar "select count(*) from model_offerings where authority='endpoint'" } catch { }
             Say "  $DbName @ 127.0.0.1 · 迁移 $version · 账号 $accounts · 模型 $models · 作品 $demos · 端点上报 $endpoint" 'Gray'
         }
     } catch {
@@ -440,7 +460,7 @@ function Show-Status {
 
     Say '' 'Gray'
     # status 不改任何东西：只按参数推断「up 会编哪份代码」，不真的去建 worktree。
-    $displaySrc = if ($Src) { $Src } elseif ($Current) { $Repo } else { $SrcDir }
+    $displaySrc = if ($Src) { $Src } elseif ($Ref) { $SrcDir } else { $Repo }
     if (Test-Path -LiteralPath (Join-Path $displaySrc '.git')) {
         Show-Src -InDir $displaySrc
     } else {

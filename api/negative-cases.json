@@ -83,6 +83,22 @@
         }
       }
     ],
+    "GET /api/v1/admin/featured": [
+      {
+        "case": "没有 demo.featured 时 403；未登录 401",
+        "test": {
+          "file": "backend/internal/httpapi/featured_integration_test.go",
+          "name": "TestIntegrationFeaturedRequiresPermission"
+        }
+      },
+      {
+        "case": "精选只列上架渠道，按顺序排",
+        "test": {
+          "file": "backend/internal/httpapi/featured_integration_test.go",
+          "name": "TestIntegrationFeaturedLifecycle"
+        }
+      }
+    ],
     "GET /api/v1/admin/inbox": [
       {
         "case": "没有会话时 401",
@@ -402,6 +418,22 @@
         "test": {
           "file": "backend/internal/httpapi/admin_classifications_integration_test.go",
           "name": "TestIntegrationAdminClassificationsListAndUpdate"
+        }
+      }
+    ],
+    "PATCH /api/v1/admin/featured/{slug}": [
+      {
+        "case": "未知作品 404；没有上架渠道 400；顺序 0 400",
+        "test": {
+          "file": "backend/internal/httpapi/featured_integration_test.go",
+          "name": "TestIntegrationFeaturedRejections"
+        }
+      },
+      {
+        "case": "默认排到末尾、移出清空顺序、改顺序写 featured_order 审计",
+        "test": {
+          "file": "backend/internal/httpapi/featured_integration_test.go",
+          "name": "TestIntegrationFeaturedLifecycle"
         }
       }
     ],

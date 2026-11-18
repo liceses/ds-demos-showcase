@@ -989,6 +989,22 @@ type Error struct {
 // ErrorCode 机器可判别的错误码；`message` 只给人看，不要拿来做判断
 type ErrorCode string
 
+// FeaturedItem defines model for FeaturedItem.
+type FeaturedItem struct {
+	Channel   string `json:"channel"`
+	CuratedBy *int64 `json:"curatedBy"`
+
+	// FeaturedOrder 移出精选后为 null
+	FeaturedOrder *int    `json:"featuredOrder"`
+	Slug          string  `json:"slug"`
+	Title         *string `json:"title"`
+}
+
+// FeaturedList defines model for FeaturedList.
+type FeaturedList struct {
+	Items []FeaturedItem `json:"items"`
+}
+
 // Healthz defines model for Healthz.
 type Healthz struct {
 	Status HealthzStatus `json:"status"`
@@ -1748,6 +1764,14 @@ type RevisionList struct {
 	Items []DemoRevision `json:"items"`
 }
 
+// SetFeaturedRequest defines model for SetFeaturedRequest.
+type SetFeaturedRequest struct {
+	Featured bool `json:"featured"`
+
+	// Order 省略时排到末尾；featured=false 时忽略
+	Order *int `json:"order,omitempty"`
+}
+
 // Setting defines model for Setting.
 type Setting struct {
 	Description string `json:"description"`
@@ -2152,6 +2176,9 @@ type AddDemoChannelJSONRequestBody = DemoChannelRequest
 
 // PublishDemoJSONRequestBody defines body for PublishDemo for application/json ContentType.
 type PublishDemoJSONRequestBody = PublishRequest
+
+// SetDemoFeaturedJSONRequestBody defines body for SetDemoFeatured for application/json ContentType.
+type SetDemoFeaturedJSONRequestBody = SetFeaturedRequest
 
 // ApplyModelImportJSONRequestBody defines body for ApplyModelImport for application/json ContentType.
 type ApplyModelImportJSONRequestBody = ModelImportApply

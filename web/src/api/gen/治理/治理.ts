@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读）、站内通知，
- * 共 73 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读）、站内通知、精选池，
+ * 共 75 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -42,6 +42,8 @@ import type {
   DemoChannelRequest,
   DemoChannelResult,
   Error,
+  FeaturedItem,
+  FeaturedList,
   InboxSummary,
   ListAdminClassificationsParams,
   ListAdminUsersParams,
@@ -62,6 +64,7 @@ import type {
   ReviewDecision,
   ReviewQueue,
   ReviewResult,
+  SetFeaturedRequest,
   Setting,
   SettingList,
   UpdateClassificationRequest,
@@ -778,6 +781,156 @@ const res = await fetch(getUpdateAdminClassificationUrl(id),
 
   const data: updateAdminClassificationResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as updateAdminClassificationResponse
+}
+
+
+export type listFeaturedResponse200 = {
+  data: FeaturedList
+  status: 200
+}
+
+export type listFeaturedResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type listFeaturedResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type listFeaturedResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listFeaturedResponseSuccess = (listFeaturedResponse200) & {
+  headers: Headers;
+};
+export type listFeaturedResponseError = (listFeaturedResponse401 | listFeaturedResponse403 | listFeaturedResponse503) & {
+  headers: Headers;
+};
+
+export type listFeaturedResponse = (listFeaturedResponseSuccess | listFeaturedResponseError)
+
+export const getListFeaturedUrl = () => {
+
+
+
+
+  return `/api/v1/admin/featured`
+}
+
+/**
+ * 精选挂在**上架渠道**上（`demo_channels.featured`）：同一件作品可以有多个渠道行，
+ * 站内只认 `visibility = 'listed'` 的那一条。需要 `demo.featured`。
+ * @summary 精选池
+ */
+export const listFeatured = async ( options?: RequestInit): Promise<listFeaturedResponse> => {
+
+  const res = await fetch(getListFeaturedUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listFeaturedResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listFeaturedResponse
+}
+
+
+export type setDemoFeaturedResponse200 = {
+  data: FeaturedItem
+  status: 200
+}
+
+export type setDemoFeaturedResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type setDemoFeaturedResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type setDemoFeaturedResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type setDemoFeaturedResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type setDemoFeaturedResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type setDemoFeaturedResponseSuccess = (setDemoFeaturedResponse200) & {
+  headers: Headers;
+};
+export type setDemoFeaturedResponseError = (setDemoFeaturedResponse400 | setDemoFeaturedResponse401 | setDemoFeaturedResponse403 | setDemoFeaturedResponse404 | setDemoFeaturedResponse503) & {
+  headers: Headers;
+};
+
+export type setDemoFeaturedResponse = (setDemoFeaturedResponseSuccess | setDemoFeaturedResponseError)
+
+export const getSetDemoFeaturedUrl = (slug: string,) => {
+
+
+
+
+  return `/api/v1/admin/featured/${slug}`
+}
+
+/**
+ * `featured: true` 时，`order` 省略表示排到末尾（当前最大值 + 1）；
+ * `featured: false` 会清掉顺序。写 `featured_add` / `featured_remove` /
+ * `featured_order` 审计。
+ *
+ * 作品没有上架渠道时 400：精选位只从上架的作品里挑。
+ * @summary 把作品放进 / 移出精选
+ */
+export const setDemoFeatured = async (slug: string,
+    setFeaturedRequest: SetFeaturedRequest, options?: RequestInit): Promise<setDemoFeaturedResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getSetDemoFeaturedUrl(slug),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(setFeaturedRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setDemoFeaturedResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as setDemoFeaturedResponse
 }
 
 

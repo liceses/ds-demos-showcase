@@ -38,6 +38,12 @@ type ServerInterface interface {
 	// 发布作品
 	// (POST /api/v1/admin/demos/{slug}/publish)
 	PublishDemo(w http.ResponseWriter, r *http.Request, slug string)
+	// 精选池
+	// (GET /api/v1/admin/featured)
+	ListFeatured(w http.ResponseWriter, r *http.Request)
+	// 把作品放进 / 移出精选
+	// (PATCH /api/v1/admin/featured/{slug})
+	SetDemoFeatured(w http.ResponseWriter, r *http.Request, slug string)
 	// 管理端待办收件箱
 	// (GET /api/v1/admin/inbox)
 	GetAdminInbox(w http.ResponseWriter, r *http.Request)
@@ -284,6 +290,18 @@ func (_ Unimplemented) RemoveDemoChannel(w http.ResponseWriter, r *http.Request,
 // 发布作品
 // (POST /api/v1/admin/demos/{slug}/publish)
 func (_ Unimplemented) PublishDemo(w http.ResponseWriter, r *http.Request, slug string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 精选池
+// (GET /api/v1/admin/featured)
+func (_ Unimplemented) ListFeatured(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 把作品放进 / 移出精选
+// (PATCH /api/v1/admin/featured/{slug})
+func (_ Unimplemented) SetDemoFeatured(w http.ResponseWriter, r *http.Request, slug string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -986,6 +1004,57 @@ func (siw *ServerInterfaceWrapper) PublishDemo(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PublishDemo(w, r, slug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFeatured operation middleware
+func (siw *ServerInterfaceWrapper) ListFeatured(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFeatured(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDemoFeatured operation middleware
+func (siw *ServerInterfaceWrapper) SetDemoFeatured(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", chi.URLParam(r, "slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDemoFeatured(w, r, slug)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2960,6 +3029,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/admin/demos/{slug}/publish", wrapper.PublishDemo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/featured", wrapper.ListFeatured)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/admin/featured/{slug}", wrapper.SetDemoFeatured)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/admin/inbox", wrapper.GetAdminInbox)

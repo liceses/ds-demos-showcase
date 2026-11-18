@@ -105,6 +105,12 @@ func (s *stub) MarkNotificationRead(_ http.ResponseWriter, _ *http.Request, id i
 func (s *stub) MarkAllNotificationsRead(http.ResponseWriter, *http.Request) {
 	s.hits = append(s.hits, "notifications-read-all")
 }
+func (s *stub) ListFeatured(http.ResponseWriter, *http.Request) {
+	s.hits = append(s.hits, "featured")
+}
+func (s *stub) SetDemoFeatured(_ http.ResponseWriter, _ *http.Request, slug string) {
+	s.hits = append(s.hits, "featured-set:"+slug)
+}
 func (s *stub) CreateCollection(http.ResponseWriter, *http.Request) {
 	s.hits = append(s.hits, "collection-create")
 }
@@ -322,6 +328,8 @@ func TestRouterUsesContractPaths(t *testing.T) {
 		{http.MethodPost, "/api/v1/me/collections", "collection-create"},
 		{http.MethodGet, "/api/v1/me/collections/5", "collection-get:5"},
 		{http.MethodGet, "/api/v1/me/notifications", "notifications"},
+		{http.MethodGet, "/api/v1/admin/featured", "featured"},
+		{http.MethodPatch, "/api/v1/admin/featured/piano-roll", "featured-set:piano-roll"},
 		{http.MethodPost, "/api/v1/me/notifications/read-all", "notifications-read-all"},
 		{http.MethodPatch, "/api/v1/me/notifications/9", "notification-read:9"},
 		{http.MethodPatch, "/api/v1/me/collections/5", "collection-update:5"},

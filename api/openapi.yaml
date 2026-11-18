@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读）、站内通知，
-    共 73 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理、收藏夹（含单个夹子的读）、站内通知、精选池，
+    共 75 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -608,6 +608,105 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: 没有这个分类项
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/featured:
+    get:
+      operationId: listFeatured
+      tags: [治理]
+      summary: 精选池
+      description: |
+        精选挂在**上架渠道**上（`demo_channels.featured`）：同一件作品可以有多个渠道行，
+        站内只认 `visibility = 'listed'` 的那一条。需要 `demo.featured`。
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 精选中的作品（按顺序）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeaturedList'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 demo.featured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/featured/{slug}:
+    patch:
+      operationId: setDemoFeatured
+      tags: [治理]
+      summary: 把作品放进 / 移出精选
+      description: |
+        `featured: true` 时，`order` 省略表示排到末尾（当前最大值 + 1）；
+        `featured: false` 会清掉顺序。写 `featured_add` / `featured_remove` /
+        `featured_order` 审计。
+
+        作品没有上架渠道时 400：精选位只从上架的作品里挑。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetFeaturedRequest'
+      responses:
+        '200':
+          description: 改完之后的精选行
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeaturedItem'
+        '400':
+          description: 作品没有上架渠道，或顺序小于 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 demo.featured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这件作品
           content:
             application/json:
               schema:
@@ -6243,6 +6342,49 @@ components:
       properties:
         read:
           type: boolean
+
+    FeaturedItem:
+      type: object
+      additionalProperties: false
+      required: [slug, title, channel, featuredOrder]
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+          nullable: true
+        channel:
+          type: string
+        featuredOrder:
+          type: integer
+          nullable: true
+          description: 移出精选后为 null
+        curatedBy:
+          type: integer
+          format: int64
+          nullable: true
+
+    FeaturedList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeaturedItem'
+
+    SetFeaturedRequest:
+      type: object
+      additionalProperties: false
+      required: [featured]
+      properties:
+        featured:
+          type: boolean
+        order:
+          type: integer
+          minimum: 1
+          description: 省略时排到末尾；featured=false 时忽略
 
   securitySchemes:
     sessionCookie:

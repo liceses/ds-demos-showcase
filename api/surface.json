@@ -854,6 +854,34 @@
         "optional": false
       }
     },
+    "FeaturedItem": {
+      "channel": {
+        "type": "string",
+        "optional": false
+      },
+      "curatedBy": {
+        "type": "int64",
+        "optional": true
+      },
+      "featuredOrder": {
+        "type": "int",
+        "optional": true
+      },
+      "slug": {
+        "type": "string",
+        "optional": false
+      },
+      "title": {
+        "type": "string",
+        "optional": true
+      }
+    },
+    "FeaturedList": {
+      "items": {
+        "type": "[]FeaturedItem",
+        "optional": false
+      }
+    },
     "Healthz": {
       "status": {
         "type": "HealthzStatus",
@@ -1862,6 +1890,16 @@
         "optional": false
       }
     },
+    "SetFeaturedRequest": {
+      "featured": {
+        "type": "bool",
+        "optional": false
+      },
+      "order": {
+        "type": "int",
+        "optional": true
+      }
+    },
     "Setting": {
       "description": {
         "type": "string",
@@ -2289,6 +2327,16 @@
     },
     "POST /api/v1/admin/demos/{slug}/publish": {
       "method": "PublishDemo",
+      "pathParams": 1,
+      "params": null
+    },
+    "GET /api/v1/admin/featured": {
+      "method": "ListFeatured",
+      "pathParams": 0,
+      "params": null
+    },
+    "PATCH /api/v1/admin/featured/{slug}": {
+      "method": "SetDemoFeatured",
       "pathParams": 1,
       "params": null
     },

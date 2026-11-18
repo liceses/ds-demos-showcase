@@ -28,6 +28,7 @@ import { ModelPage } from '@/routes/ModelPage';
 import { RankingsPage } from '@/routes/RankingsPage';
 import { SearchPage } from '@/routes/SearchPage';
 import { AdminReviewPage } from '@/routes/AdminReviewPage';
+import { AdminSettingsPage } from '@/routes/AdminSettingsPage';
 import { AdminUsersPage } from '@/routes/AdminUsersPage';
 import { MyDemosPage } from '@/routes/MyDemosPage';
 import { NotFoundPage } from '@/routes/NotFoundPage';
@@ -94,6 +95,7 @@ export const router = createBrowserRouter([
       page('admin/audit/:id', <AdminAuditDetailPage />),
       page('admin/users', <AdminUsersPage />),
       page('admin/reviews', <AdminReviewPage />),
+      page('admin/settings', <AdminSettingsPage />),
       page('about', <AboutPage />),
       page('admin/models', <AdminModelsPage />),
       page('*', <NotFoundPage />),

@@ -77,6 +77,9 @@ export function AppLayout() {
                   <Link to="/admin/audit" className="text-sm underline">
                     审计
                   </Link>
+                  <Link to="/admin/settings" className="text-sm underline">
+                    设置
+                  </Link>
                 </>
               ) : null}
               {/* 模型导入只有 admin 有 `model.import`。这里同样只是入口可见性，

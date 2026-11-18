@@ -14,6 +14,7 @@ import { AdminModelsPage } from '@/routes/AdminModelsPage';
 import { ModelCatalogPage } from '@/routes/ModelCatalogPage';
 import { ModelPage } from '@/routes/ModelPage';
 import { RankingsPage } from '@/routes/RankingsPage';
+import { SearchPage } from '@/routes/SearchPage';
 import { AdminReviewPage } from '@/routes/AdminReviewPage';
 import { MyDemosPage } from '@/routes/MyDemosPage';
 import { NotFoundPage } from '@/routes/NotFoundPage';
@@ -55,6 +56,7 @@ export const router = createBrowserRouter([
       page('models', <ModelCatalogPage />),
       page('models/:slug', <ModelPage />),
       page('rankings', <RankingsPage />),
+      page('search', <SearchPage />),
       page('login', <LoginPage />),
       page('register', <RegisterPage />),
       page('verify-email', <VerifyEmailPage />),

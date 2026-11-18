@@ -1,11 +1,24 @@
+import { useState } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router';
-import { Button } from '@/components/ui';
+import { Button, Input } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthContext';
 import styles from './AppLayout.module.css';
 
 export function AppLayout() {
   const navigate = useNavigate();
   const { me, isLoading, signOut } = useAuth();
+  const [term, setTerm] = useState('');
+
+  /**
+   * 顶栏搜索是**工具**，不占一级入口（信息架构 D2）：结果页由一次输入产生，
+   * 不是一份固定的去处。空输入不跳转——停在当前页，比跳到一个空结果页诚实。
+   */
+  function submitSearch(event: React.FormEvent) {
+    event.preventDefault();
+    const q = term.trim();
+    if (q === '') return;
+    navigate(`/search?q=${encodeURIComponent(q)}`);
+  }
 
   return (
     <div className={styles.shell}>
@@ -18,6 +31,17 @@ export function AppLayout() {
           <Link to="/rankings" className="text-gray-600 hover:underline dark:text-gray-300">
             排行榜
           </Link>
+          <form className="flex items-center gap-2" onSubmit={submitSearch} role="search">
+            <Input
+              type="search"
+              value={term}
+              onChange={(event) => setTerm(event.target.value)}
+              placeholder="搜索作品、模型、分类"
+              maxLength={100}
+              aria-label="全站搜索"
+            />
+            <Button type="submit">搜索</Button>
+          </form>
           {me && (
             <Link to="/submit" className="text-gray-600 hover:underline dark:text-gray-300">
               投稿

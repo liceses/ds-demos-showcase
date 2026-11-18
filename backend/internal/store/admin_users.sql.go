@@ -11,6 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countActiveAdmins = `-- name: CountActiveAdmins :one
+SELECT count(*)
+FROM accounts
+WHERE role = 'admin' AND status = 'active'
+`
+
+// 「不能撤掉最后一个管理员」的判据：还在 active 的 admin 数量。
+func (q *Queries) CountActiveAdmins(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveAdmins)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countAdminUsers = `-- name: CountAdminUsers :one
 SELECT count(*)
 FROM accounts a
@@ -37,6 +51,83 @@ func (q *Queries) CountAdminUsers(ctx context.Context, arg CountAdminUsersParams
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const getAdminUserBySub = `-- name: GetAdminUserBySub :one
+SELECT a.id, a.sub,
+       COALESCE(p.username, '')::text AS username,
+       COALESCE(p.display_name, '')::text AS display_name,
+       e.email,
+       a.role,
+       a.status,
+       a.level,
+       a.created_at
+FROM accounts a
+LEFT JOIN users u ON u.sub = a.sub
+LEFT JOIN profiles p ON p.account_id = a.id
+LEFT JOIN account_emails e ON e.account_id = a.id AND e.is_primary
+WHERE a.sub = $1
+`
+
+type GetAdminUserBySubRow struct {
+	ID          int64
+	Sub         string
+	Username    string
+	DisplayName string
+	Email       pgtype.Text
+	Role        string
+	Status      string
+	Level       int16
+	CreatedAt   pgtype.Timestamptz
+}
+
+// 与列表同一套 LEFT JOIN：改完要把同一种形状回给调用方。
+func (q *Queries) GetAdminUserBySub(ctx context.Context, sub string) (GetAdminUserBySubRow, error) {
+	row := q.db.QueryRow(ctx, getAdminUserBySub, sub)
+	var i GetAdminUserBySubRow
+	err := row.Scan(
+		&i.ID,
+		&i.Sub,
+		&i.Username,
+		&i.DisplayName,
+		&i.Email,
+		&i.Role,
+		&i.Status,
+		&i.Level,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const insertAccountAuditLog = `-- name: InsertAccountAuditLog :exec
+INSERT INTO audit_log (actor_type, actor_id, actor_role, action,
+                       entity_type, entity_id, before, after, reason)
+VALUES ('user', $1, $2, $3::text,
+        'account', $4, $5::jsonb, $6::jsonb, $7::text)
+`
+
+type InsertAccountAuditLogParams struct {
+	ActorID   pgtype.Int8
+	ActorRole string
+	Action    string
+	EntityID  int64
+	Before    []byte
+	After     []byte
+	Reason    string
+}
+
+// 与 InsertAuditLog 同构，只是 entity_type 固定为 account：账号动作不能挂到 demo 上。
+func (q *Queries) InsertAccountAuditLog(ctx context.Context, arg InsertAccountAuditLogParams) error {
+	_, err := q.db.Exec(ctx, insertAccountAuditLog,
+		arg.ActorID,
+		arg.ActorRole,
+		arg.Action,
+		arg.EntityID,
+		arg.Before,
+		arg.After,
+		arg.Reason,
+	)
+	return err
 }
 
 const listAdminUsers = `-- name: ListAdminUsers :many
@@ -118,4 +209,42 @@ func (q *Queries) ListAdminUsers(ctx context.Context, arg ListAdminUsersParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const revokeAccountSessions = `-- name: RevokeAccountSessions :exec
+UPDATE web_sessions
+SET revoked_at = now()
+WHERE account_sub = $1 AND revoked_at IS NULL
+`
+
+// 封禁/暂停时吊销全部会话：封禁不生效到已经登着的画面上，等于没封。
+func (q *Queries) RevokeAccountSessions(ctx context.Context, sub string) error {
+	_, err := q.db.Exec(ctx, revokeAccountSessions, sub)
+	return err
+}
+
+const updateAccountStatusByID = `-- name: UpdateAccountStatusByID :exec
+UPDATE accounts
+SET status = $1::text,
+    previous_status = CASE
+        WHEN $1::text = 'suspended' THEN 'active'::text
+        WHEN $1::text = 'banned' THEN
+            CASE WHEN status = 'suspended' THEN 'suspended'::text ELSE 'active'::text END
+        ELSE NULL
+    END,
+    updated_at = now()
+WHERE id = $2 AND status <> 'deleted'
+`
+
+type UpdateAccountStatusByIDParams struct {
+	Status string
+	ID     int64
+}
+
+// previous_status 只在「当前受限」时有值（见 ck_accounts_previous_status）：suspended 必须是从 active
+// 来的；banned 的 previous 必须是 active 或 suspended，**不能为空**——封禁要记下封之前是什么状态，
+// 解封才知道回到哪。状态机由调用方先判，这里只负责写入。
+func (q *Queries) UpdateAccountStatusByID(ctx context.Context, arg UpdateAccountStatusByIDParams) error {
+	_, err := q.db.Exec(ctx, updateAccountStatusByID, arg.Status, arg.ID)
+	return err
 }

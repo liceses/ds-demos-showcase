@@ -1,5 +1,17 @@
 {
   "models": {
+    "AccountRoleRequest": {
+      "role": {
+        "type": "string",
+        "optional": false
+      }
+    },
+    "AccountStatusRequest": {
+      "status": {
+        "type": "string",
+        "optional": false
+      }
+    },
     "AdminUser": {
       "createdAt": {
         "type": "time.Time",
@@ -1956,6 +1968,16 @@
       "method": "ListAdminUsers",
       "pathParams": 0,
       "params": "ListAdminUsersParams"
+    },
+    "POST /api/v1/admin/users/{sub}/role": {
+      "method": "SetAdminUserRole",
+      "pathParams": 1,
+      "params": null
+    },
+    "POST /api/v1/admin/users/{sub}/status": {
+      "method": "SetAdminUserStatus",
+      "pathParams": 1,
+      "params": null
     },
     "POST /api/v1/auth/email-code": {
       "method": "PostAuthEmailCode",

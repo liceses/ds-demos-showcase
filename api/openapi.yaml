@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表，
-    共 54 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态，
+    共 56 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -59,6 +59,146 @@ paths:
                 $ref: '#/components/schemas/Healthz'
         '503':
           description: 站点不可用（核心资料暂不可访问）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/users/{sub}/role:
+    post:
+      operationId: setAdminUserRole
+      tags: [治理]
+      summary: 改账号角色
+      description: |
+        需要 `user.role`。两条硬约束：
+
+        - **不能改自己的角色**：一个人把自己的 admin 摘掉之后，可能再没有人能改回来。
+        - **不能撤掉最后一个 active 管理员**：系统里必须始终至少有一个能进管理端的人。
+
+        角色名先查 `roles` 表（`RoleExists`）：拼错的角色会表现为「这个人什么权限都没有」，
+        而不是「配置错了」。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: sub
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountRoleRequest'
+      responses:
+        '200':
+          description: 改完之后的账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          description: 角色名不存在或参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 user.role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这个账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 改自己，或会撤掉最后一个管理员
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/users/{sub}/status:
+    post:
+      operationId: setAdminUserStatus
+      tags: [治理]
+      summary: 改账号状态
+      description: |
+        需要 `user.status`。只接受 `active` / `suspended` / `banned`：
+        `pending` 是注册流程的一步，`deleted` 走注销流程，都不是管理端能直接设的。
+
+        改成非 active 时**同时吊销这个账号的全部会话**——封禁不生效到已经登着的画面上，
+        等于没封。同样不能改自己、不能封掉最后一个 active 管理员。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: sub
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountStatusRequest'
+      responses:
+        '200':
+          description: 改完之后的账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+        '400':
+          description: 状态取值不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 user.status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这个账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 改自己，或会封掉最后一个管理员
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
           content:
             application/json:
               schema:
@@ -4969,6 +5109,24 @@ components:
           type: integer
         total:
           type: integer
+
+    AccountRoleRequest:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          type: string
+          description: 角色键，必须已登记在 roles 表（user / moderator / admin）
+
+    AccountStatusRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          description: 只接受 active / suspended / banned；pending 与 deleted 不在管理端能设的范围内
 
   securitySchemes:
     sessionCookie:

@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表，
- * 共 54 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态，
+ * 共 56 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -30,7 +30,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './accountRoleRequest';
 export * from './accountStatus';
+export * from './accountStatusRequest';
 export * from './adminUser';
 export * from './adminUserList';
 export * from './adminUserRole';

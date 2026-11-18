@@ -294,8 +294,20 @@ const (
 	ListRankingsParamsRangeWeek  ListRankingsParamsRange = "week"
 )
 
+// AccountRoleRequest defines model for AccountRoleRequest.
+type AccountRoleRequest struct {
+	// Role 角色键，必须已登记在 roles 表（user / moderator / admin）
+	Role string `json:"role"`
+}
+
 // AccountStatus 账号状态取值域，见标准对象 §ST-1
 type AccountStatus string
+
+// AccountStatusRequest defines model for AccountStatusRequest.
+type AccountStatusRequest struct {
+	// Status 只接受 active / suspended / banned；pending 与 deleted 不在管理端能设的范围内
+	Status string `json:"status"`
+}
 
 // AdminUser defines model for AdminUser.
 type AdminUser struct {
@@ -1937,6 +1949,12 @@ type PreviewModelImportJSONRequestBody = ModelImportRef
 
 // ReviewDemoJSONRequestBody defines body for ReviewDemo for application/json ContentType.
 type ReviewDemoJSONRequestBody = ReviewDecision
+
+// SetAdminUserRoleJSONRequestBody defines body for SetAdminUserRole for application/json ContentType.
+type SetAdminUserRoleJSONRequestBody = AccountRoleRequest
+
+// SetAdminUserStatusJSONRequestBody defines body for SetAdminUserStatus for application/json ContentType.
+type SetAdminUserStatusJSONRequestBody = AccountStatusRequest
 
 // PostAuthEmailCodeJSONRequestBody defines body for PostAuthEmailCode for application/json ContentType.
 type PostAuthEmailCodeJSONRequestBody = EmailCodeRequest

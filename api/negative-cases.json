@@ -307,6 +307,66 @@
         }
       }
     ],
+    "POST /api/v1/admin/users/{sub}/role": [
+      {
+        "case": "改自己的角色 409",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_mutations_integration_test.go",
+          "name": "TestIntegrationAdminUserRoleChange"
+        }
+      },
+      {
+        "case": "未知角色 400 / 未知账号 404",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_mutations_integration_test.go",
+          "name": "TestIntegrationAdminUserRoleChange"
+        }
+      },
+      {
+        "case": "没有 user.role 时 403",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_mutations_integration_test.go",
+          "name": "TestIntegrationAdminUserMutationsRequirePermission"
+        }
+      },
+      {
+        "case": "改角色留下 account 审计（role_set）",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_mutations_integration_test.go",
+          "name": "TestIntegrationAdminUserRoleChange"
+        }
+      }
+    ],
+    "POST /api/v1/admin/users/{sub}/status": [
+      {
+        "case": "封禁后吊销该账号全部会话",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_mutations_integration_test.go",
+          "name": "TestIntegrationAdminUserStatusChange"
+        }
+      },
+      {
+        "case": "pending / deleted 不是管理端能设的状态（400）",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_mutations_integration_test.go",
+          "name": "TestIntegrationAdminUserStatusChange"
+        }
+      },
+      {
+        "case": "封禁自己的账号返回 409，不把自己锁在门外",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_mutations_integration_test.go",
+          "name": "TestIntegrationAdminUserStatusChange"
+        }
+      },
+      {
+        "case": "没有 user.status 时 403",
+        "test": {
+          "file": "backend/internal/httpapi/admin_users_mutations_integration_test.go",
+          "name": "TestIntegrationAdminUserMutationsRequirePermission"
+        }
+      }
+    ],
     "POST /api/v1/auth/email-code": [
       {
         "case": "同一 IP 每小时配额用完后拒绝发码",

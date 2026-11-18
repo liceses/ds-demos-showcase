@@ -56,6 +56,12 @@ type ServerInterface interface {
 	// 账号列表
 	// (GET /api/v1/admin/users)
 	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
+	// 改账号角色
+	// (POST /api/v1/admin/users/{sub}/role)
+	SetAdminUserRole(w http.ResponseWriter, r *http.Request, sub string)
+	// 改账号状态
+	// (POST /api/v1/admin/users/{sub}/status)
+	SetAdminUserStatus(w http.ResponseWriter, r *http.Request, sub string)
 	// 申请登录验证码
 	// (POST /api/v1/auth/email-code)
 	PostAuthEmailCode(w http.ResponseWriter, r *http.Request)
@@ -263,6 +269,18 @@ func (_ Unimplemented) ReviewDemo(w http.ResponseWriter, r *http.Request, slug s
 // 账号列表
 // (GET /api/v1/admin/users)
 func (_ Unimplemented) ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 改账号角色
+// (POST /api/v1/admin/users/{sub}/role)
+func (_ Unimplemented) SetAdminUserRole(w http.ResponseWriter, r *http.Request, sub string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 改账号状态
+// (POST /api/v1/admin/users/{sub}/status)
+func (_ Unimplemented) SetAdminUserStatus(w http.ResponseWriter, r *http.Request, sub string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -945,6 +963,68 @@ func (siw *ServerInterfaceWrapper) ListAdminUsers(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAdminUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAdminUserRole operation middleware
+func (siw *ServerInterfaceWrapper) SetAdminUserRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "sub" -------------
+	var sub string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sub", chi.URLParam(r, "sub"), &sub, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sub", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAdminUserRole(w, r, sub)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAdminUserStatus operation middleware
+func (siw *ServerInterfaceWrapper) SetAdminUserStatus(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "sub" -------------
+	var sub string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sub", chi.URLParam(r, "sub"), &sub, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sub", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAdminUserStatus(w, r, sub)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2182,6 +2262,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/admin/users", wrapper.ListAdminUsers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/users/{sub}/role", wrapper.SetAdminUserRole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/users/{sub}/status", wrapper.SetAdminUserStatus)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/auth/email-code", wrapper.PostAuthEmailCode)

@@ -58,6 +58,14 @@ func (s *stub) ListAdminUsers(_ http.ResponseWriter, _ *http.Request, _ api.List
 	s.hits = append(s.hits, "admin-users")
 }
 
+func (s *stub) SetAdminUserRole(_ http.ResponseWriter, _ *http.Request, sub string) {
+	s.hits = append(s.hits, "user-role:"+sub)
+}
+
+func (s *stub) SetAdminUserStatus(_ http.ResponseWriter, _ *http.Request, sub string) {
+	s.hits = append(s.hits, "user-status:"+sub)
+}
+
 func (s *stub) UpdateMyPreference(http.ResponseWriter, *http.Request) {
 	s.hits = append(s.hits, "update-preference")
 }
@@ -244,6 +252,8 @@ func TestRouterUsesContractPaths(t *testing.T) {
 		{http.MethodGet, "/api/v1/benchmarks/mmlu", "benchmark:mmlu"},
 		{http.MethodGet, "/api/v1/admin/inbox", "inbox"},
 		{http.MethodGet, "/api/v1/admin/users", "admin-users"},
+		{http.MethodPost, "/api/v1/admin/users/ABC/role", "user-role:ABC"},
+		{http.MethodPost, "/api/v1/admin/users/ABC/status", "user-status:ABC"},
 		{http.MethodPut, "/api/v1/me/preferences", "update-preference"},
 		{http.MethodPost, "/api/v1/auth/register", "register"},
 		{http.MethodPost, "/api/v1/auth/login", "login"},

@@ -6,10 +6,31 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
+
+// adminUserOf 把一条账号行折成响应体。列表与两个动作共用一份：三处各写一遍字段映射，
+// 迟早有一处忘了把 email 的空值变成 null。
+func adminUserOf(sub, username, displayName string, email pgtype.Text, role, status string, level int16, createdAt pgtype.Timestamptz) api.AdminUser {
+	user := api.AdminUser{
+		Sub:         sub,
+		Username:    username,
+		DisplayName: displayName,
+		Role:        role,
+		Status:      status,
+		Level:       int(level),
+		CreatedAt:   createdAt.Time,
+	}
+	if email.Valid {
+		value := email.String
+		user.Email = &value
+	}
+	return user
+}
 
 // 管理端账号列表（user.read）。
 //
@@ -103,21 +124,7 @@ func (h *Handler) ListAdminUsers(w http.ResponseWriter, r *http.Request, params 
 
 	items := make([]api.AdminUser, 0, len(rows))
 	for _, row := range rows {
-		var email *string
-		if row.Email.Valid {
-			value := row.Email.String
-			email = &value
-		}
-		items = append(items, api.AdminUser{
-			Sub:         row.Sub,
-			Username:    row.Username,
-			DisplayName: row.DisplayName,
-			Email:       email,
-			Role:        row.Role,
-			Status:      row.Status,
-			Level:       int(row.Level),
-			CreatedAt:   row.CreatedAt.Time,
-		})
+		items = append(items, adminUserOf(row.Sub, row.Username, row.DisplayName, row.Email, row.Role, row.Status, row.Level, row.CreatedAt))
 	}
 
 	writeJSON(w, http.StatusOK, api.AdminUserList{

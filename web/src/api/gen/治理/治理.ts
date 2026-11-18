@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表，
- * 共 54 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态，
+ * 共 56 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -30,6 +30,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AccountRoleRequest,
+  AccountStatusRequest,
+  AdminUser,
   AdminUserList,
   DemoChannelList,
   DemoChannelRequest,
@@ -54,6 +57,196 @@ import type {
   ReviewQueue,
   ReviewResult
 } from '../model';
+
+
+export type setAdminUserRoleResponse200 = {
+  data: AdminUser
+  status: 200
+}
+
+export type setAdminUserRoleResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type setAdminUserRoleResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type setAdminUserRoleResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type setAdminUserRoleResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type setAdminUserRoleResponse409 = {
+  data: Error
+  status: 409
+}
+
+export type setAdminUserRoleResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type setAdminUserRoleResponseSuccess = (setAdminUserRoleResponse200) & {
+  headers: Headers;
+};
+export type setAdminUserRoleResponseError = (setAdminUserRoleResponse400 | setAdminUserRoleResponse401 | setAdminUserRoleResponse403 | setAdminUserRoleResponse404 | setAdminUserRoleResponse409 | setAdminUserRoleResponse503) & {
+  headers: Headers;
+};
+
+export type setAdminUserRoleResponse = (setAdminUserRoleResponseSuccess | setAdminUserRoleResponseError)
+
+export const getSetAdminUserRoleUrl = (sub: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${sub}/role`
+}
+
+/**
+ * 需要 `user.role`。两条硬约束：
+ *
+ * - **不能改自己的角色**：一个人把自己的 admin 摘掉之后，可能再没有人能改回来。
+ * - **不能撤掉最后一个 active 管理员**：系统里必须始终至少有一个能进管理端的人。
+ *
+ * 角色名先查 `roles` 表（`RoleExists`）：拼错的角色会表现为「这个人什么权限都没有」，
+ * 而不是「配置错了」。
+ * @summary 改账号角色
+ */
+export const setAdminUserRole = async (sub: string,
+    accountRoleRequest: AccountRoleRequest, options?: RequestInit): Promise<setAdminUserRoleResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getSetAdminUserRoleUrl(sub),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(accountRoleRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setAdminUserRoleResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as setAdminUserRoleResponse
+}
+
+
+export type setAdminUserStatusResponse200 = {
+  data: AdminUser
+  status: 200
+}
+
+export type setAdminUserStatusResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type setAdminUserStatusResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type setAdminUserStatusResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type setAdminUserStatusResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type setAdminUserStatusResponse409 = {
+  data: Error
+  status: 409
+}
+
+export type setAdminUserStatusResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type setAdminUserStatusResponseSuccess = (setAdminUserStatusResponse200) & {
+  headers: Headers;
+};
+export type setAdminUserStatusResponseError = (setAdminUserStatusResponse400 | setAdminUserStatusResponse401 | setAdminUserStatusResponse403 | setAdminUserStatusResponse404 | setAdminUserStatusResponse409 | setAdminUserStatusResponse503) & {
+  headers: Headers;
+};
+
+export type setAdminUserStatusResponse = (setAdminUserStatusResponseSuccess | setAdminUserStatusResponseError)
+
+export const getSetAdminUserStatusUrl = (sub: string,) => {
+
+
+
+
+  return `/api/v1/admin/users/${sub}/status`
+}
+
+/**
+ * 需要 `user.status`。只接受 `active` / `suspended` / `banned`：
+ * `pending` 是注册流程的一步，`deleted` 走注销流程，都不是管理端能直接设的。
+ *
+ * 改成非 active 时**同时吊销这个账号的全部会话**——封禁不生效到已经登着的画面上，
+ * 等于没封。同样不能改自己、不能封掉最后一个 active 管理员。
+ * @summary 改账号状态
+ */
+export const setAdminUserStatus = async (sub: string,
+    accountStatusRequest: AccountStatusRequest, options?: RequestInit): Promise<setAdminUserStatusResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getSetAdminUserStatusUrl(sub),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(accountStatusRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setAdminUserStatusResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as setAdminUserStatusResponse
+}
 
 
 export type listAdminUsersResponse200 = {

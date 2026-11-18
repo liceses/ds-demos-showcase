@@ -43,6 +43,8 @@ const (
 	maxSearchLen = 100
 	// maxFilterValues 与契约里四个筛选参数的 maxItems 保持一致。
 	maxFilterValues = 50
+	// maxUsernameLen 与契约里 profiles.username 的 3–20 位一致（作者页与作者筛选共用）。
+	maxUsernameLen  = 20
 	defaultPageSize = 50
 	maxPageSize     = 200
 )

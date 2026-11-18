@@ -143,6 +143,22 @@
         }
       }
     ],
+    "GET /api/v1/u/{username}": [
+      {
+        "case": "没有这个用户名时 404，不返回空资料",
+        "test": {
+          "file": "backend/internal/httpapi/profile_integration_test.go",
+          "name": "TestIntegrationPublicAuthorPageNotFound"
+        }
+      },
+      {
+        "case": "账号注销之后资料页 404，不让半截状态露出来",
+        "test": {
+          "file": "backend/internal/httpapi/profile_integration_test.go",
+          "name": "TestIntegrationPublicAuthorPageHidesClosedAccount"
+        }
+      }
+    ],
     "GET /healthz": [
       {
         "case": "数据库连不上时响应体不能泄露连接串或内部错误文本",

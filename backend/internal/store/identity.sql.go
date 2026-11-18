@@ -496,6 +496,46 @@ func (q *Queries) GetPasswordResetTarget(ctx context.Context, lower string) (Get
 	return i, err
 }
 
+const getPublicProfile = `-- name: GetPublicProfile :one
+SELECT p.username, p.display_name, p.bio,
+       COALESCE(av.url, '')::text AS avatar_url,
+       a.created_at
+FROM profiles p
+JOIN accounts a ON a.id = p.account_id
+LEFT JOIN avatars av ON av.account_id = p.account_id
+WHERE lower(p.username) = lower($1::text)
+  AND a.status <> 'deleted'
+`
+
+type GetPublicProfileRow struct {
+	Username    string
+	DisplayName string
+	Bio         string
+	AvatarUrl   string
+	CreatedAt   pgtype.Timestamptz
+}
+
+// 作者公开页的抬头。只取公开字段：邮箱、角色、状态、等级都不出这个查询。
+//
+// 注销（status = 'deleted'）之后对外 404：资料页是「这个人还在」的声明，
+// 注销之后没有可声明的东西。suspended / banned 仍然可读——它们的作品还在站内，
+// 把资料页一起藏起来会让读者对着作者名点进 404。
+//
+// username 的唯一索引是 lower(username)（uq_profiles_username），所以这里用 lower() 比对，
+// 大小写不同也能落到同一行。
+func (q *Queries) GetPublicProfile(ctx context.Context, username string) (GetPublicProfileRow, error) {
+	row := q.db.QueryRow(ctx, getPublicProfile, username)
+	var i GetPublicProfileRow
+	err := row.Scan(
+		&i.Username,
+		&i.DisplayName,
+		&i.Bio,
+		&i.AvatarUrl,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const insertRoleSetAudit = `-- name: InsertRoleSetAudit :exec
 
 INSERT INTO audit_log (actor_type, actor_id, actor_role, action,

@@ -1090,6 +1090,28 @@
         "optional": false
       }
     },
+    "PublicProfile": {
+      "avatarUrl": {
+        "type": "string",
+        "optional": true
+      },
+      "bio": {
+        "type": "string",
+        "optional": false
+      },
+      "displayName": {
+        "type": "string",
+        "optional": false
+      },
+      "joinedAt": {
+        "type": "time.Time",
+        "optional": false
+      },
+      "username": {
+        "type": "string",
+        "optional": false
+      }
+    },
     "PublishRequest": {
       "channel": {
         "type": "string",
@@ -1789,6 +1811,11 @@
       "method": "ListRecommendations",
       "pathParams": 0,
       "params": "ListRecommendationsParams"
+    },
+    "GET /api/v1/u/{username}": {
+      "method": "GetUserProfile",
+      "pathParams": 1,
+      "params": null
     },
     "GET /healthz": {
       "method": "GetHealthz",

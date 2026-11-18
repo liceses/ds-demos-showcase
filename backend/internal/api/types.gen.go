@@ -1259,6 +1259,24 @@ type PasswordResetRequest struct {
 	NewPassword string              `json:"newPassword"`
 }
 
+// PublicProfile defines model for PublicProfile.
+type PublicProfile struct {
+	// AvatarUrl 头像地址；没上传过时为 null，前端画占位而不是猜一张图
+	AvatarUrl *string `json:"avatarUrl"`
+
+	// Bio 个人简介，可为空串
+	Bio string `json:"bio"`
+
+	// DisplayName 昵称，可为空串（展示时回退到 username）
+	DisplayName string `json:"displayName"`
+
+	// JoinedAt 账号创建时间（不是资料更新时间）
+	JoinedAt time.Time `json:"joinedAt"`
+
+	// Username 标识，不可变；作者页的地址就是它
+	Username string `json:"username"`
+}
+
 // PublishRequest defines model for PublishRequest.
 type PublishRequest struct {
 	// Channel 必须是 channels 表里已登记且 status='active' 的码值
@@ -1497,6 +1515,13 @@ type ListDemosParams struct {
 	// 作者改稿换模型之后，按旧模型就搜不到它了——这是版本分离的直接后果，
 	// 与「访客看已发布版本、作者看当前版本」是同一套规则的另一面。
 	Model *[]string `form:"model,omitempty" json:"model,omitempty"`
+
+	// Author 按作者筛选（`profiles.username`，不区分大小写）。空串等同没传。
+	//
+	// 与作品详情里的作者名同一套解析：`demos.author_id` 指向 IdP 的用户投影，
+	// username 在 `profiles` 里。查不到这个用户名时返回空列表而不是 404 ——
+	// 筛选是查询，拼错一个名字得到「没有作品」比得到一张错误页更接近事实。
+	Author *string `form:"author,omitempty" json:"author,omitempty"`
 
 	// Q 关键词，匹配标题或简介（子串匹配，不区分大小写）。
 	//

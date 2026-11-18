@@ -93,8 +93,19 @@ func (h *Handler) ListDemos(w http.ResponseWriter, r *http.Request, params api.L
 		return
 	}
 
+	// 作者筛选：空串与全空格等同没传。长度按契约（username 最长 20 位）判定，
+	// 超出就 400——它不是「查无此人」，而是这个值根本不是一个用户名。
+	author := ""
+	if params.Author != nil {
+		author = strings.TrimSpace(*params.Author)
+	}
+	if len([]rune(author)) > maxUsernameLen {
+		writeError(w, http.StatusBadRequest, api.InvalidParam, "用户名太长，最多 20 个字符")
+		return
+	}
+
 	filters := store.CountPublishedDemosParams{
-		Q: q, Genre: genre, Technique: technique, Subject: subject, Model: model,
+		Q: q, Author: author, Genre: genre, Technique: technique, Subject: subject, Model: model,
 	}
 	total, err := h.queries.CountPublishedDemos(ctx, filters)
 	if err != nil {
@@ -106,6 +117,7 @@ func (h *Handler) ListDemos(w http.ResponseWriter, r *http.Request, params api.L
 	// 它是 int64 转的十进制串，形状固定，不会被注入。
 	rows, err := h.queries.ListPublishedDemos(ctx, store.ListPublishedDemosParams{
 		Q:         q,
+		Author:    author,
 		Genre:     genre,
 		Technique: technique,
 		Subject:   subject,

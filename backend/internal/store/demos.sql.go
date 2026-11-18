@@ -210,26 +210,29 @@ WHERE d.published_revision_id IS NOT NULL
       SELECT 1 FROM demo_channels c
       WHERE c.demo_id = d.id AND c.visibility = 'listed'
   )
+  -- 作者筛选：username 在 profiles，demos.author_id 指向 users 投影（users.sub = accounts.sub）。
+  -- 空串表示不筛；查不到这个名字时命中 0 行——筛选是查询，不报错。
   AND (
       $1::text = ''
-      OR d.title ILIKE '%' || $1::text || '%' ESCAPE '\'
-      OR COALESCE(d.description, '') ILIKE '%' || $1::text || '%' ESCAPE '\'
+      OR EXISTS (
+          SELECT 1 FROM users au
+          JOIN accounts aa ON aa.sub = au.sub
+          JOIN profiles ap ON ap.account_id = aa.id
+          WHERE au.id = d.author_id
+            AND lower(ap.username) = lower($1::text)
+      )
   )
   AND (
-      cardinality($2::text[]) = 0
-      OR EXISTS (
-          SELECT 1 FROM demo_classifications dc
-          JOIN classifications cl ON cl.id = dc.classification_id
-          WHERE dc.demo_id = d.id AND cl.dimension = 'genre'
-            AND cl.slug = ANY($2::text[])
-      )
+      $2::text = ''
+      OR d.title ILIKE '%' || $2::text || '%' ESCAPE '\'
+      OR COALESCE(d.description, '') ILIKE '%' || $2::text || '%' ESCAPE '\'
   )
   AND (
       cardinality($3::text[]) = 0
       OR EXISTS (
           SELECT 1 FROM demo_classifications dc
           JOIN classifications cl ON cl.id = dc.classification_id
-          WHERE dc.demo_id = d.id AND cl.dimension = 'technique'
+          WHERE dc.demo_id = d.id AND cl.dimension = 'genre'
             AND cl.slug = ANY($3::text[])
       )
   )
@@ -238,22 +241,32 @@ WHERE d.published_revision_id IS NOT NULL
       OR EXISTS (
           SELECT 1 FROM demo_classifications dc
           JOIN classifications cl ON cl.id = dc.classification_id
-          WHERE dc.demo_id = d.id AND cl.dimension = 'subject'
+          WHERE dc.demo_id = d.id AND cl.dimension = 'technique'
             AND cl.slug = ANY($4::text[])
       )
   )
   AND (
       cardinality($5::text[]) = 0
       OR EXISTS (
+          SELECT 1 FROM demo_classifications dc
+          JOIN classifications cl ON cl.id = dc.classification_id
+          WHERE dc.demo_id = d.id AND cl.dimension = 'subject'
+            AND cl.slug = ANY($5::text[])
+      )
+  )
+  AND (
+      cardinality($6::text[]) = 0
+      OR EXISTS (
           SELECT 1 FROM demo_revision_models rm
           JOIN models m ON m.id = rm.model_id
           WHERE rm.revision_id = d.current_revision_id
-            AND m.slug = ANY($5::text[])
+            AND m.slug = ANY($6::text[])
       )
   )
 `
 
 type CountPublishedDemosParams struct {
+	Author    string
 	Q         string
 	Genre     []string
 	Technique []string
@@ -265,6 +278,7 @@ type CountPublishedDemosParams struct {
 // 否则「共 N 个作品」与列表条数会对不上，分页也会算错页数。
 func (q *Queries) CountPublishedDemos(ctx context.Context, arg CountPublishedDemosParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countPublishedDemos,
+		arg.Author,
 		arg.Q,
 		arg.Genre,
 		arg.Technique,
@@ -1316,26 +1330,29 @@ WHERE d.published_revision_id IS NOT NULL
       SELECT 1 FROM demo_channels c
       WHERE c.demo_id = d.id AND c.visibility = 'listed'
   )
+  -- 作者筛选：username 在 profiles，demos.author_id 指向 users 投影（users.sub = accounts.sub）。
+  -- 空串表示不筛；查不到这个名字时命中 0 行——筛选是查询，不报错。
+  AND (
+      $2::text = ''
+      OR EXISTS (
+          SELECT 1 FROM users au
+          JOIN accounts aa ON aa.sub = au.sub
+          JOIN profiles ap ON ap.account_id = aa.id
+          WHERE au.id = d.author_id
+            AND lower(ap.username) = lower($2::text)
+      )
+  )
   AND (
       $1::text = ''
       OR d.title ILIKE '%' || $1::text || '%' ESCAPE '\'
       OR COALESCE(d.description, '') ILIKE '%' || $1::text || '%' ESCAPE '\'
   )
   AND (
-      cardinality($2::text[]) = 0
-      OR EXISTS (
-          SELECT 1 FROM demo_classifications dc
-          JOIN classifications cl ON cl.id = dc.classification_id
-          WHERE dc.demo_id = d.id AND cl.dimension = 'genre'
-            AND cl.slug = ANY($2::text[])
-      )
-  )
-  AND (
       cardinality($3::text[]) = 0
       OR EXISTS (
           SELECT 1 FROM demo_classifications dc
           JOIN classifications cl ON cl.id = dc.classification_id
-          WHERE dc.demo_id = d.id AND cl.dimension = 'technique'
+          WHERE dc.demo_id = d.id AND cl.dimension = 'genre'
             AND cl.slug = ANY($3::text[])
       )
   )
@@ -1344,31 +1361,41 @@ WHERE d.published_revision_id IS NOT NULL
       OR EXISTS (
           SELECT 1 FROM demo_classifications dc
           JOIN classifications cl ON cl.id = dc.classification_id
-          WHERE dc.demo_id = d.id AND cl.dimension = 'subject'
+          WHERE dc.demo_id = d.id AND cl.dimension = 'technique'
             AND cl.slug = ANY($4::text[])
       )
   )
   AND (
       cardinality($5::text[]) = 0
       OR EXISTS (
+          SELECT 1 FROM demo_classifications dc
+          JOIN classifications cl ON cl.id = dc.classification_id
+          WHERE dc.demo_id = d.id AND cl.dimension = 'subject'
+            AND cl.slug = ANY($5::text[])
+      )
+  )
+  AND (
+      cardinality($6::text[]) = 0
+      OR EXISTS (
           SELECT 1 FROM demo_revision_models rm
           JOIN models m ON m.id = rm.model_id
           WHERE rm.revision_id = d.current_revision_id
-            AND m.slug = ANY($5::text[])
+            AND m.slug = ANY($6::text[])
       )
   )
 ORDER BY
-    CASE WHEN $6::text = 'random' THEN md5(d.slug || ':' || $7::text) END,
-    CASE WHEN $6::text = 'hot'
+    CASE WHEN $7::text = 'random' THEN md5(d.slug || ':' || $8::text) END,
+    CASE WHEN $7::text = 'hot'
          THEN COALESCE(st.view_count, 0) + 2 * COALESCE(st.download_count, 0)
               + COALESCE(st.rating_count, 0) END DESC NULLS LAST,
-    CASE WHEN $6::text = 'latest' THEN d.created_at END DESC NULLS LAST,
+    CASE WHEN $7::text = 'latest' THEN d.created_at END DESC NULLS LAST,
     d.created_at DESC, d.id DESC
-LIMIT $9 OFFSET $8
+LIMIT $10 OFFSET $9
 `
 
 type ListPublishedDemosParams struct {
 	Q         string
+	Author    string
 	Genre     []string
 	Technique []string
 	Subject   []string
@@ -1445,6 +1472,7 @@ type ListPublishedDemosRow struct {
 func (q *Queries) ListPublishedDemos(ctx context.Context, arg ListPublishedDemosParams) ([]ListPublishedDemosRow, error) {
 	rows, err := q.db.Query(ctx, listPublishedDemos,
 		arg.Q,
+		arg.Author,
 		arg.Genre,
 		arg.Technique,
 		arg.Subject,

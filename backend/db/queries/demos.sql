@@ -70,6 +70,18 @@ WHERE d.published_revision_id IS NOT NULL
       SELECT 1 FROM demo_channels c
       WHERE c.demo_id = d.id AND c.visibility = 'listed'
   )
+  -- 作者筛选：username 在 profiles，demos.author_id 指向 users 投影（users.sub = accounts.sub）。
+  -- 空串表示不筛；查不到这个名字时命中 0 行——筛选是查询，不报错。
+  AND (
+      @author::text = ''
+      OR EXISTS (
+          SELECT 1 FROM users au
+          JOIN accounts aa ON aa.sub = au.sub
+          JOIN profiles ap ON ap.account_id = aa.id
+          WHERE au.id = d.author_id
+            AND lower(ap.username) = lower(@author::text)
+      )
+  )
   AND (
       @q::text = ''
       OR d.title ILIKE '%' || @q::text || '%' ESCAPE '\'
@@ -134,6 +146,18 @@ WHERE d.published_revision_id IS NOT NULL
   AND EXISTS (
       SELECT 1 FROM demo_channels c
       WHERE c.demo_id = d.id AND c.visibility = 'listed'
+  )
+  -- 作者筛选：username 在 profiles，demos.author_id 指向 users 投影（users.sub = accounts.sub）。
+  -- 空串表示不筛；查不到这个名字时命中 0 行——筛选是查询，不报错。
+  AND (
+      @author::text = ''
+      OR EXISTS (
+          SELECT 1 FROM users au
+          JOIN accounts aa ON aa.sub = au.sub
+          JOIN profiles ap ON ap.account_id = aa.id
+          WHERE au.id = d.author_id
+            AND lower(ap.username) = lower(@author::text)
+      )
   )
   AND (
       @q::text = ''

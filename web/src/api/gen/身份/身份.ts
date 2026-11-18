@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码），
- * 共 44 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页，
+ * 共 45 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -36,11 +36,74 @@ import type {
   Me,
   PasswordResetCodeRequest,
   PasswordResetRequest,
+  PublicProfile,
   RegisterAccepted,
   RegisterRequest,
   VerifyEmailRequest,
   VerifyEmailResendRequest
 } from '../model';
+
+
+export type getUserProfileResponse200 = {
+  data: PublicProfile
+  status: 200
+}
+
+export type getUserProfileResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type getUserProfileResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type getUserProfileResponseSuccess = (getUserProfileResponse200) & {
+  headers: Headers;
+};
+export type getUserProfileResponseError = (getUserProfileResponse404 | getUserProfileResponse503) & {
+  headers: Headers;
+};
+
+export type getUserProfileResponse = (getUserProfileResponseSuccess | getUserProfileResponseError)
+
+export const getGetUserProfileUrl = (username: string,) => {
+
+
+
+
+  return `/api/v1/u/${username}`
+}
+
+/**
+ * 公开资料页的抬头部分：展示名、简介、头像、加入时间。
+ *
+ * **只给公开字段**：邮箱、角色、状态、等级都不在这里——它们是本人或治理端才看得到的东西。
+ * 账号注销（`status = 'deleted'`）之后，这个地址对外就是 404：
+ * 资料页是「这个人还在」的声明，注销之后没有可声明的东西。
+ *
+ * 作品列表不在这里：用 `GET /api/v1/demos?author=<username>` 取，
+ * 那样排序、筛选与分页都只有一份实现。
+ * @summary 作者的公开资料
+ */
+export const getUserProfile = async (username: string, options?: RequestInit): Promise<getUserProfileResponse> => {
+
+  const res = await fetch(getGetUserProfileUrl(username),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getUserProfileResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getUserProfileResponse
+}
 
 
 export type postAuthVerifyEmailResponse204 = {

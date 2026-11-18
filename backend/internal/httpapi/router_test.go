@@ -22,6 +22,10 @@ func (s *stub) ListDemos(_ http.ResponseWriter, _ *http.Request, _ api.ListDemos
 	s.hits = append(s.hits, "list")
 }
 
+func (s *stub) GetUserProfile(_ http.ResponseWriter, _ *http.Request, username string) {
+	s.hits = append(s.hits, "profile:"+username)
+}
+
 func (s *stub) ListMyDemos(_ http.ResponseWriter, _ *http.Request, _ api.ListMyDemosParams) {
 	s.hits = append(s.hits, "my-demos")
 }
@@ -195,6 +199,7 @@ func TestRouterUsesContractPaths(t *testing.T) {
 		{http.MethodGet, "/api/v1/demos", "list"},
 		{http.MethodGet, "/api/v1/demos/some-slug", "detail:some-slug"},
 		{http.MethodGet, "/api/v1/me", "me"},
+		{http.MethodGet, "/api/v1/u/alice", "profile:alice"},
 		{http.MethodPost, "/api/v1/auth/register", "register"},
 		{http.MethodPost, "/api/v1/auth/login", "login"},
 		{http.MethodPost, "/api/v1/auth/email-code", "email-code"},

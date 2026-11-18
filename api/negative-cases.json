@@ -81,6 +81,22 @@
         }
       }
     ],
+    "GET /api/v1/admin/settings": [
+      {
+        "case": "没有 setting.write 时 403；未登录 401",
+        "test": {
+          "file": "backend/internal/httpapi/admin_settings_integration_test.go",
+          "name": "TestIntegrationSiteSettingsRequiresPermission"
+        }
+      },
+      {
+        "case": "没存过值行时读到注册表默认值",
+        "test": {
+          "file": "backend/internal/httpapi/admin_settings_integration_test.go",
+          "name": "TestIntegrationSiteSettingsReadAndUpdate"
+        }
+      }
+    ],
     "GET /api/v1/admin/users": [
       {
         "case": "没有会话时 401",
@@ -620,6 +636,29 @@
         "test": {
           "file": "backend/internal/domain/demo/view_integration_test.go",
           "name": "TestIntegrationRecordViewDedupesPerDay"
+        }
+      }
+    ],
+    "PUT /api/v1/admin/settings/{key}": [
+      {
+        "case": "未知键 / 类型不符 / 小数写给整数项都 400",
+        "test": {
+          "file": "backend/internal/httpapi/admin_settings_integration_test.go",
+          "name": "TestIntegrationSiteSettingsRejectBadInput"
+        }
+      },
+      {
+        "case": "改动写 setting 审计（entity_type = setting）",
+        "test": {
+          "file": "backend/internal/httpapi/admin_settings_integration_test.go",
+          "name": "TestIntegrationSiteSettingsReadAndUpdate"
+        }
+      },
+      {
+        "case": "没有 setting.write 时 403",
+        "test": {
+          "file": "backend/internal/httpapi/admin_settings_integration_test.go",
+          "name": "TestIntegrationSiteSettingsRequiresPermission"
         }
       }
     ],

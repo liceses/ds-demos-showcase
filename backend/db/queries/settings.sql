@@ -38,3 +38,43 @@ ON CONFLICT (account_id, key) DO UPDATE
 SET value = EXCLUDED.value,
     value_type = EXCLUDED.value_type,
     updated_at = now();
+-- name: ListSiteSettings :many
+-- 站点参数：注册表 + 已存值，缺行时用注册表默认值（不预置、不回填）。
+-- LEFT JOIN 的 ON 条件带 scope='site'，与复合外键同一口径。
+SELECT k.key, k.value_type, k.description,
+       COALESCE(s.value, k.default_value)::jsonb AS value
+FROM setting_keys k
+LEFT JOIN site_settings s ON s.key = k.key AND s.scope = 'site'
+WHERE k.scope = 'site' AND k.is_active
+ORDER BY k.key;
+
+-- name: GetSiteSettingKeyByKey :one
+-- 写之前确认「这个键存在且是 site 级」，并带回说明与类型。
+SELECT key, value_type, description
+FROM setting_keys
+WHERE key = sqlc.arg(key) AND scope = 'site' AND is_active;
+
+-- name: GetSiteSettingByKey :one
+-- 只读**已存**的值行：ErrNoRows 表示「还没改过，用默认值」，不是「没有这个参数」。
+SELECT id, value_type, value
+FROM site_settings
+WHERE key = sqlc.arg(key);
+
+-- name: UpsertSiteSetting :one
+-- value_type 从注册表来，不从请求来：客户端不能借这个端点改类型。
+INSERT INTO site_settings (key, scope, value_type, value, updated_by)
+VALUES (sqlc.arg(key), 'site', sqlc.arg(value_type), sqlc.arg(value)::jsonb, sqlc.arg(updated_by))
+ON CONFLICT (key) DO UPDATE
+SET value = EXCLUDED.value,
+    value_type = EXCLUDED.value_type,
+    updated_at = now(),
+    updated_by = EXCLUDED.updated_by
+RETURNING id, value_type, value;
+
+-- name: InsertEntityAuditLog :exec
+-- 通用实体审计：entity_type 由调用方给（account / setting / …），actor 三列必须从会话取。
+INSERT INTO audit_log (actor_type, actor_id, actor_role, action,
+                       entity_type, entity_id, before, after, reason)
+VALUES ('user', sqlc.arg(actor_id), sqlc.arg(actor_role), sqlc.arg(action)::text,
+        sqlc.arg(entity_type)::text, sqlc.arg(entity_id),
+        sqlc.arg(before)::jsonb, sqlc.arg(after)::jsonb, sqlc.arg(reason)::text);

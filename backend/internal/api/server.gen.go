@@ -59,6 +59,12 @@ type ServerInterface interface {
 	// 审核裁决
 	// (POST /api/v1/admin/reviews/demo/{slug})
 	ReviewDemo(w http.ResponseWriter, r *http.Request, slug string)
+	// 站点参数
+	// (GET /api/v1/admin/settings)
+	ListSiteSettings(w http.ResponseWriter, r *http.Request)
+	// 改一个站点参数
+	// (PUT /api/v1/admin/settings/{key})
+	UpdateSiteSetting(w http.ResponseWriter, r *http.Request, key string)
 	// 账号列表
 	// (GET /api/v1/admin/users)
 	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
@@ -281,6 +287,18 @@ func (_ Unimplemented) ListDemoReviewQueue(w http.ResponseWriter, r *http.Reques
 // 审核裁决
 // (POST /api/v1/admin/reviews/demo/{slug})
 func (_ Unimplemented) ReviewDemo(w http.ResponseWriter, r *http.Request, slug string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 站点参数
+// (GET /api/v1/admin/settings)
+func (_ Unimplemented) ListSiteSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 改一个站点参数
+// (PUT /api/v1/admin/settings/{key})
+func (_ Unimplemented) UpdateSiteSetting(w http.ResponseWriter, r *http.Request, key string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1004,6 +1022,57 @@ func (siw *ServerInterfaceWrapper) ReviewDemo(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReviewDemo(w, r, slug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSiteSettings operation middleware
+func (siw *ServerInterfaceWrapper) ListSiteSettings(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSiteSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSiteSetting operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSiteSetting(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSiteSetting(w, r, key)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2371,6 +2440,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/admin/reviews/demo/{slug}", wrapper.ReviewDemo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/settings", wrapper.ListSiteSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/admin/settings/{key}", wrapper.UpdateSiteSetting)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/admin/users", wrapper.ListAdminUsers)

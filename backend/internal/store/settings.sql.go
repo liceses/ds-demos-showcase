@@ -7,7 +7,49 @@ package store
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const getSiteSettingByKey = `-- name: GetSiteSettingByKey :one
+SELECT id, value_type, value
+FROM site_settings
+WHERE key = $1
+`
+
+type GetSiteSettingByKeyRow struct {
+	ID        int64
+	ValueType string
+	Value     []byte
+}
+
+// 只读**已存**的值行：ErrNoRows 表示「还没改过，用默认值」，不是「没有这个参数」。
+func (q *Queries) GetSiteSettingByKey(ctx context.Context, key string) (GetSiteSettingByKeyRow, error) {
+	row := q.db.QueryRow(ctx, getSiteSettingByKey, key)
+	var i GetSiteSettingByKeyRow
+	err := row.Scan(&i.ID, &i.ValueType, &i.Value)
+	return i, err
+}
+
+const getSiteSettingKeyByKey = `-- name: GetSiteSettingKeyByKey :one
+SELECT key, value_type, description
+FROM setting_keys
+WHERE key = $1 AND scope = 'site' AND is_active
+`
+
+type GetSiteSettingKeyByKeyRow struct {
+	Key         string
+	ValueType   string
+	Description string
+}
+
+// 写之前确认「这个键存在且是 site 级」，并带回说明与类型。
+func (q *Queries) GetSiteSettingKeyByKey(ctx context.Context, key string) (GetSiteSettingKeyByKeyRow, error) {
+	row := q.db.QueryRow(ctx, getSiteSettingKeyByKey, key)
+	var i GetSiteSettingKeyByKeyRow
+	err := row.Scan(&i.Key, &i.ValueType, &i.Description)
+	return i, err
+}
 
 const getSiteSettingNumber = `-- name: GetSiteSettingNumber :one
 SELECT COALESCE(s.value, k.default_value)::text AS raw
@@ -52,6 +94,83 @@ func (q *Queries) GetUserSettingKey(ctx context.Context, key string) (GetUserSet
 	return i, err
 }
 
+const insertEntityAuditLog = `-- name: InsertEntityAuditLog :exec
+INSERT INTO audit_log (actor_type, actor_id, actor_role, action,
+                       entity_type, entity_id, before, after, reason)
+VALUES ('user', $1, $2, $3::text,
+        $4::text, $5,
+        $6::jsonb, $7::jsonb, $8::text)
+`
+
+type InsertEntityAuditLogParams struct {
+	ActorID    pgtype.Int8
+	ActorRole  string
+	Action     string
+	EntityType string
+	EntityID   int64
+	Before     []byte
+	After      []byte
+	Reason     string
+}
+
+// 通用实体审计：entity_type 由调用方给（account / setting / …），actor 三列必须从会话取。
+func (q *Queries) InsertEntityAuditLog(ctx context.Context, arg InsertEntityAuditLogParams) error {
+	_, err := q.db.Exec(ctx, insertEntityAuditLog,
+		arg.ActorID,
+		arg.ActorRole,
+		arg.Action,
+		arg.EntityType,
+		arg.EntityID,
+		arg.Before,
+		arg.After,
+		arg.Reason,
+	)
+	return err
+}
+
+const listSiteSettings = `-- name: ListSiteSettings :many
+SELECT k.key, k.value_type, k.description,
+       COALESCE(s.value, k.default_value)::jsonb AS value
+FROM setting_keys k
+LEFT JOIN site_settings s ON s.key = k.key AND s.scope = 'site'
+WHERE k.scope = 'site' AND k.is_active
+ORDER BY k.key
+`
+
+type ListSiteSettingsRow struct {
+	Key         string
+	ValueType   string
+	Description string
+	Value       []byte
+}
+
+// 站点参数：注册表 + 已存值，缺行时用注册表默认值（不预置、不回填）。
+// LEFT JOIN 的 ON 条件带 scope='site'，与复合外键同一口径。
+func (q *Queries) ListSiteSettings(ctx context.Context) ([]ListSiteSettingsRow, error) {
+	rows, err := q.db.Query(ctx, listSiteSettings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSiteSettingsRow{}
+	for rows.Next() {
+		var i ListSiteSettingsRow
+		if err := rows.Scan(
+			&i.Key,
+			&i.ValueType,
+			&i.Description,
+			&i.Value,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserPreferences = `-- name: ListUserPreferences :many
 SELECT k.key, k.value_type, k.description,
        COALESCE(p.value, k.default_value)::jsonb AS value
@@ -94,6 +213,43 @@ func (q *Queries) ListUserPreferences(ctx context.Context, accountID int64) ([]L
 		return nil, err
 	}
 	return items, nil
+}
+
+const upsertSiteSetting = `-- name: UpsertSiteSetting :one
+INSERT INTO site_settings (key, scope, value_type, value, updated_by)
+VALUES ($1, 'site', $2, $3::jsonb, $4)
+ON CONFLICT (key) DO UPDATE
+SET value = EXCLUDED.value,
+    value_type = EXCLUDED.value_type,
+    updated_at = now(),
+    updated_by = EXCLUDED.updated_by
+RETURNING id, value_type, value
+`
+
+type UpsertSiteSettingParams struct {
+	Key       string
+	ValueType string
+	Value     []byte
+	UpdatedBy pgtype.Int8
+}
+
+type UpsertSiteSettingRow struct {
+	ID        int64
+	ValueType string
+	Value     []byte
+}
+
+// value_type 从注册表来，不从请求来：客户端不能借这个端点改类型。
+func (q *Queries) UpsertSiteSetting(ctx context.Context, arg UpsertSiteSettingParams) (UpsertSiteSettingRow, error) {
+	row := q.db.QueryRow(ctx, upsertSiteSetting,
+		arg.Key,
+		arg.ValueType,
+		arg.Value,
+		arg.UpdatedBy,
+	)
+	var i UpsertSiteSettingRow
+	err := row.Scan(&i.ID, &i.ValueType, &i.Value)
+	return i, err
 }
 
 const upsertUserPreference = `-- name: UpsertUserPreference :exec

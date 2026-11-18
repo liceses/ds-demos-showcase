@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情，
- * 共 58 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数，
+ * 共 60 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -58,7 +58,10 @@ import type {
   PublishResult,
   ReviewDecision,
   ReviewQueue,
-  ReviewResult
+  ReviewResult,
+  Setting,
+  SettingList,
+  UpdateSettingRequest
 } from '../model';
 
 
@@ -249,6 +252,150 @@ const res = await fetch(getSetAdminUserStatusUrl(sub),
 
   const data: setAdminUserStatusResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as setAdminUserStatusResponse
+}
+
+
+export type listSiteSettingsResponse200 = {
+  data: SettingList
+  status: 200
+}
+
+export type listSiteSettingsResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type listSiteSettingsResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type listSiteSettingsResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listSiteSettingsResponseSuccess = (listSiteSettingsResponse200) & {
+  headers: Headers;
+};
+export type listSiteSettingsResponseError = (listSiteSettingsResponse401 | listSiteSettingsResponse403 | listSiteSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type listSiteSettingsResponse = (listSiteSettingsResponseSuccess | listSiteSettingsResponseError)
+
+export const getListSiteSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/settings`
+}
+
+/**
+ * 设置域首批 15 个 site 级键。没有存过值行时返回注册表默认值——
+ * **默认值只在 `setting_keys` 写一次**，接口不复制一份。
+ *
+ * 改这些值会影响全站（分页上限、缓存时长、保留天数），需要 `setting.write`。
+ * @summary 站点参数
+ */
+export const listSiteSettings = async ( options?: RequestInit): Promise<listSiteSettingsResponse> => {
+
+  const res = await fetch(getListSiteSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listSiteSettingsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listSiteSettingsResponse
+}
+
+
+export type updateSiteSettingResponse200 = {
+  data: Setting
+  status: 200
+}
+
+export type updateSiteSettingResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type updateSiteSettingResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type updateSiteSettingResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type updateSiteSettingResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type updateSiteSettingResponseSuccess = (updateSiteSettingResponse200) & {
+  headers: Headers;
+};
+export type updateSiteSettingResponseError = (updateSiteSettingResponse400 | updateSiteSettingResponse401 | updateSiteSettingResponse403 | updateSiteSettingResponse503) & {
+  headers: Headers;
+};
+
+export type updateSiteSettingResponse = (updateSiteSettingResponseSuccess | updateSiteSettingResponseError)
+
+export const getUpdateSiteSettingUrl = (key: string,) => {
+
+
+
+
+  return `/api/v1/admin/settings/${key}`
+}
+
+/**
+ * 一次一项。值的类型由注册表决定；`number` 只收整数——这些数最终是分页、天数、字节数，
+ * 小数在语义上不成立。改动写 `setting` 审计（entity_type = setting）。
+ * @summary 改一个站点参数
+ */
+export const updateSiteSetting = async (key: string,
+    updateSettingRequest: UpdateSettingRequest, options?: RequestInit): Promise<updateSiteSettingResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getUpdateSiteSettingUrl(key),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateSettingRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateSiteSettingResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as updateSiteSettingResponse
 }
 
 

@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情，
-    共 58 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数，
+    共 60 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -193,6 +193,98 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: 改自己，或会封掉最后一个管理员
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/settings:
+    get:
+      operationId: listSiteSettings
+      tags: [治理]
+      summary: 站点参数
+      description: |
+        设置域首批 15 个 site 级键。没有存过值行时返回注册表默认值——
+        **默认值只在 `setting_keys` 写一次**，接口不复制一份。
+
+        改这些值会影响全站（分页上限、缓存时长、保留天数），需要 `setting.write`。
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 站点参数列表（按 key 排序）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingList'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 setting.write
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/settings/{key}:
+    put:
+      operationId: updateSiteSetting
+      tags: [治理]
+      summary: 改一个站点参数
+      description: |
+        一次一项。值的类型由注册表决定；`number` 只收整数——这些数最终是分页、天数、字节数，
+        小数在语义上不成立。改动写 `setting` 审计（entity_type = setting）。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSettingRequest'
+      responses:
+        '200':
+          description: 改完之后的这一项
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Setting'
+        '400':
+          description: 键不存在或取值类型不符
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 setting.write
           content:
             application/json:
               schema:
@@ -5323,6 +5415,39 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    Setting:
+      type: object
+      additionalProperties: false
+      required: [key, valueType, description, value]
+      properties:
+        key:
+          type: string
+        valueType:
+          type: string
+          description: boolean / number / string / json，由注册表决定
+        description:
+          type: string
+        value:
+          description: 当前取值：存过就是存的值，没存过就是注册表默认值
+
+    SettingList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Setting'
+
+    UpdateSettingRequest:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          description: 新取值；类型必须与该项的 valueType 一致
 
   securitySchemes:
     sessionCookie:

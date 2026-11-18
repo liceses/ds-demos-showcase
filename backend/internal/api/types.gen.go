@@ -1650,6 +1650,23 @@ type RevisionList struct {
 	Items []DemoRevision `json:"items"`
 }
 
+// Setting defines model for Setting.
+type Setting struct {
+	Description string `json:"description"`
+	Key         string `json:"key"`
+
+	// Value 当前取值：存过就是存的值，没存过就是注册表默认值
+	Value interface{} `json:"value"`
+
+	// ValueType boolean / number / string / json，由注册表决定
+	ValueType string `json:"valueType"`
+}
+
+// SettingList defines model for SettingList.
+type SettingList struct {
+	Items []Setting `json:"items"`
+}
+
 // SubmissionResult defines model for SubmissionResult.
 type SubmissionResult struct {
 	// LifecycleState 作品生命周期状态。与标准对象 §ST-2 的可见性档位对应：
@@ -1681,6 +1698,12 @@ type UpdateProfileRequest struct {
 
 	// DisplayName 昵称；空串表示回退成用户名显示
 	DisplayName *string `json:"displayName,omitempty"`
+}
+
+// UpdateSettingRequest defines model for UpdateSettingRequest.
+type UpdateSettingRequest struct {
+	// Value 新取值；类型必须与该项的 valueType 一致
+	Value interface{} `json:"value"`
 }
 
 // VerifyEmailRequest defines model for VerifyEmailRequest.
@@ -2006,6 +2029,9 @@ type PreviewModelImportJSONRequestBody = ModelImportRef
 
 // ReviewDemoJSONRequestBody defines body for ReviewDemo for application/json ContentType.
 type ReviewDemoJSONRequestBody = ReviewDecision
+
+// UpdateSiteSettingJSONRequestBody defines body for UpdateSiteSetting for application/json ContentType.
+type UpdateSiteSettingJSONRequestBody = UpdateSettingRequest
 
 // SetAdminUserRoleJSONRequestBody defines body for SetAdminUserRole for application/json ContentType.
 type SetAdminUserRoleJSONRequestBody = AccountRoleRequest

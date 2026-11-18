@@ -2,10 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { listAdminUsers } from '@/api';
+import { listAdminUsers, setAdminUserRole, setAdminUserStatus } from '@/api';
 import { AdminUsersPage } from './AdminUsersPage';
 
-vi.mock('@/api', () => ({ listAdminUsers: vi.fn() }));
+vi.mock('@/api', () => ({
+  listAdminUsers: vi.fn(),
+  setAdminUserRole: vi.fn(),
+  setAdminUserStatus: vi.fn(),
+}));
 
 const auth = vi.hoisted(() => ({
   me: null as null | { username: string; displayName: string; role: string },
@@ -42,6 +46,8 @@ function renderPage() {
 
 beforeEach(() => {
   auth.me = { username: 'demo-admin', displayName: '验收管理员', role: 'admin' };
+  vi.mocked(setAdminUserRole).mockResolvedValue({ status: 200, data: {} } as never);
+  vi.mocked(setAdminUserStatus).mockResolvedValue({ status: 200, data: {} } as never);
   vi.mocked(listAdminUsers).mockResolvedValue({
     status: 200,
     data: {
@@ -58,8 +64,8 @@ beforeEach(() => {
         },
         {
           sub: 'BBBBBBBBBBBBBBBBBBBBBBBBBB',
-          username: '',
-          displayName: '',
+          username: 'demo-admin',
+          displayName: '验收管理员',
           email: null,
           role: 'admin',
           status: 'suspended',
@@ -88,9 +94,10 @@ describe('AdminUsersPage', () => {
 
     expect(await screen.findByText('验收作者')).toBeInTheDocument();
     expect(screen.getByText('author@demo.local')).toBeInTheDocument();
-    // 没资料、没邮箱的账号：用「（无资料）」与「—」占位，而不是空行。
-    expect(screen.getByText('（无资料）')).toBeInTheDocument();
+    // 没邮箱的账号用「—」占位，而不是空行。
     expect(screen.getByText('—')).toBeInTheDocument();
+    // 自己那行不给操作按钮。
+    expect(screen.getByText('当前账号')).toBeInTheDocument();
   });
 
   test('筛选按按钮提交，带进查询参数', async () => {
@@ -104,6 +111,36 @@ describe('AdminUsersPage', () => {
       expect(vi.mocked(listAdminUsers)).toHaveBeenCalledWith(
         expect.objectContaining({ q: 'demo-author' }),
       ),
+    );
+  });
+
+  test('封禁按钮提交 status=banned；自己的行只显示「当前账号」', async () => {
+    renderPage();
+    await screen.findByText('验收作者');
+
+    fireEvent.click(screen.getByRole('button', { name: '封禁' }));
+
+    await waitFor(() =>
+      expect(vi.mocked(setAdminUserStatus)).toHaveBeenCalledWith('AAAAAAAAAAAAAAAAAAAAAAAAAA', {
+        status: 'banned',
+      }),
+    );
+    expect(screen.getByText('当前账号')).toBeInTheDocument();
+  });
+
+  test('改角色要先选再点保存', async () => {
+    renderPage();
+    await screen.findByText('验收作者');
+
+    fireEvent.change(screen.getByLabelText('demo-author 的角色'), {
+      target: { value: 'moderator' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存角色' }));
+
+    await waitFor(() =>
+      expect(vi.mocked(setAdminUserRole)).toHaveBeenCalledWith('AAAAAAAAAAAAAAAAAAAAAAAAAA', {
+        role: 'moderator',
+      }),
     );
   });
 

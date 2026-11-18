@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useLocation, useSearchParams } from 'react-router';
 
 import {
@@ -11,7 +11,13 @@ import {
   Select,
   Skeleton,
 } from '@/components/ui';
-import { listAdminUsers, type AdminUser, type AdminUserList } from '@/api';
+import {
+  listAdminUsers,
+  setAdminUserRole,
+  setAdminUserStatus,
+  type AdminUser,
+  type AdminUserList,
+} from '@/api';
 import { useAuth } from '@/features/auth/AuthContext';
 import { returnToParam } from '@/lib/return-to';
 
@@ -46,6 +52,8 @@ const ROLE_OPTIONS = [
   { value: 'moderator', label: '版主' },
   { value: 'admin', label: '管理员' },
 ] as const;
+
+const ROLE_ASSIGN_OPTIONS = ROLE_OPTIONS.filter((option) => option.value !== '');
 
 const PAGE_SIZE = 50;
 
@@ -88,6 +96,62 @@ export function AdminUsersPage() {
   const page = readPage(searchParams.get('page'));
 
   const [draftQ, setDraftQ] = useState(q);
+  // 角色下拉的草稿：点「保存角色」才提交，改到一半不该生效。
+  const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
+  const [failure, setFailure] = useState<{ sub: string; message: string } | null>(null);
+  const queryClient = useQueryClient();
+
+  // 两个动作都返回更新后的账号；成功后作废列表，让「状态」列立刻反映新值。
+  const afterChange = async () => {
+    setFailure(null);
+    await queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+  };
+  const failWith = (sub: string, error: unknown) => {
+    setFailure({
+      sub,
+      message: error instanceof Error ? error.message : '保存失败',
+    });
+  };
+
+  const changeRole = useMutation({
+    mutationFn: async (input: { sub: string; role: string }) => {
+      let response;
+      try {
+        response = await setAdminUserRole(input.sub, { role: input.role });
+      } catch {
+        throw Object.assign(new Error('保存失败，请检查网络后重试'), { sub: input.sub });
+      }
+      if (response.status !== 200) {
+        const body = response.data as { message?: string } | undefined;
+        throw Object.assign(new Error(body?.message ?? `保存失败（HTTP ${response.status}）`), {
+          sub: input.sub,
+        });
+      }
+      return response.data;
+    },
+    onSuccess: afterChange,
+    onError: (error: unknown) => failWith((error as { sub?: string }).sub ?? '', error),
+  });
+
+  const changeStatus = useMutation({
+    mutationFn: async (input: { sub: string; status: string }) => {
+      let response;
+      try {
+        response = await setAdminUserStatus(input.sub, { status: input.status });
+      } catch {
+        throw Object.assign(new Error('保存失败，请检查网络后重试'), { sub: input.sub });
+      }
+      if (response.status !== 200) {
+        const body = response.data as { message?: string } | undefined;
+        throw Object.assign(new Error(body?.message ?? `保存失败（HTTP ${response.status}）`), {
+          sub: input.sub,
+        });
+      }
+      return response.data;
+    },
+    onSuccess: afterChange,
+    onError: (error: unknown) => failWith((error as { sub?: string }).sub ?? '', error),
+  });
 
   const query = useQuery({
     queryKey: ['admin', 'users', q, status, role, page],
@@ -196,7 +260,8 @@ export function AdminUsersPage() {
                 <th className="py-1 pr-3 font-normal">邮箱</th>
                 <th className="py-1 pr-3 font-normal">角色</th>
                 <th className="py-1 pr-3 font-normal">状态</th>
-                <th className="py-1 font-normal">注册时间</th>
+                <th className="py-1 pr-3 font-normal">注册时间</th>
+                <th className="py-1 font-normal">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -215,8 +280,55 @@ export function AdminUsersPage() {
                   </td>
                   <td className="py-1 pr-3 align-top">{item.role}</td>
                   <td className="py-1 pr-3 align-top">{item.status}</td>
-                  <td className="py-1 align-top text-gray-600 dark:text-gray-300">
+                  <td className="py-1 pr-3 align-top text-gray-600 dark:text-gray-300">
                     {new Date(item.createdAt).toLocaleDateString('zh-CN')}
+                  </td>
+                  <td className="py-1 align-top">
+                    {item.username === me.username ? (
+                      <span className="text-xs text-gray-500 dark:text-gray-400">当前账号</span>
+                    ) : (
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <Select
+                            ariaLabel={`${item.username || item.sub} 的角色`}
+                            value={roleDrafts[item.sub] ?? item.role}
+                            options={ROLE_ASSIGN_OPTIONS}
+                            onChange={(value) =>
+                              setRoleDrafts((previous) => ({ ...previous, [item.sub]: value }))
+                            }
+                          />
+                          <Button
+                            type="button"
+                            disabled={changeRole.isPending}
+                            onClick={() =>
+                              changeRole.mutate({
+                                sub: item.sub,
+                                role: roleDrafts[item.sub] ?? item.role,
+                              })
+                            }
+                          >
+                            保存角色
+                          </Button>
+                        </div>
+                        <Button
+                          type="button"
+                          disabled={changeStatus.isPending}
+                          onClick={() =>
+                            changeStatus.mutate({
+                              sub: item.sub,
+                              status: item.status === 'banned' ? 'active' : 'banned',
+                            })
+                          }
+                        >
+                          {item.status === 'banned' ? '解封' : '封禁'}
+                        </Button>
+                        {failure && failure.sub === item.sub ? (
+                          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                            {failure.message}
+                          </p>
+                        ) : null}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}

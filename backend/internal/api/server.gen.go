@@ -20,6 +20,12 @@ type ServerInterface interface {
 	// 一条审计
 	// (GET /api/v1/admin/audit/{id})
 	GetAuditLog(w http.ResponseWriter, r *http.Request, id int64)
+	// 分类词表（管理端）
+	// (GET /api/v1/admin/classifications)
+	ListAdminClassifications(w http.ResponseWriter, r *http.Request, params ListAdminClassificationsParams)
+	// 改一个分类项
+	// (PATCH /api/v1/admin/classifications/{id})
+	UpdateAdminClassification(w http.ResponseWriter, r *http.Request, id int64)
 	// 看这个作品挂在哪些渠道上
 	// (GET /api/v1/admin/demos/{slug}/channels)
 	ListDemoChannels(w http.ResponseWriter, r *http.Request, slug string)
@@ -209,6 +215,18 @@ func (_ Unimplemented) ListAuditLog(w http.ResponseWriter, r *http.Request, para
 // 一条审计
 // (GET /api/v1/admin/audit/{id})
 func (_ Unimplemented) GetAuditLog(w http.ResponseWriter, r *http.Request, id int64) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 分类词表（管理端）
+// (GET /api/v1/admin/classifications)
+func (_ Unimplemented) ListAdminClassifications(w http.ResponseWriter, r *http.Request, params ListAdminClassificationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// 改一个分类项
+// (PATCH /api/v1/admin/classifications/{id})
+func (_ Unimplemented) UpdateAdminClassification(w http.ResponseWriter, r *http.Request, id int64) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -648,6 +666,94 @@ func (siw *ServerInterfaceWrapper) GetAuditLog(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuditLog(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminClassifications operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminClassifications(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminClassificationsParams
+
+	// ------------- Optional query parameter "dimension" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "dimension", r.URL.Query(), &params.Dimension)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dimension", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "q", r.URL.Query(), &params.Q)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "page", r.URL.Query(), &params.Page)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "pageSize", r.URL.Query(), &params.PageSize)
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminClassifications(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAdminClassification operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAdminClassification(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, SessionCookieScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAdminClassification(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2401,6 +2507,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/admin/audit/{id}", wrapper.GetAuditLog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/classifications", wrapper.ListAdminClassifications)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/admin/classifications/{id}", wrapper.UpdateAdminClassification)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/admin/demos/{slug}/channels", wrapper.ListDemoChannels)

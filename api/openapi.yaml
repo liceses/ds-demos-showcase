@@ -10,8 +10,8 @@ info:
     生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
     模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
     作品榜与相关推荐、我的作品、渠道上架与撤下，
-    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数，
-    共 60 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+    以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理，
+    共 62 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
     （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
 
     不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -474,6 +474,140 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: 没有这条审计
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/classifications:
+    get:
+      operationId: listAdminClassifications
+      tags: [治理]
+      summary: 分类词表（管理端）
+      description: |
+        列出全部三个维度的分类项，**含 deprecated 的**（公开列表只出 active 的）。
+        `demoCount` 是引用数，用来判断一项还能不能停用。
+
+        需要 `classification.edit`。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: dimension
+          in: query
+          description: 只出这个维度；省略表示全部
+          schema:
+            type: string
+            enum: [genre, technique, subject]
+        - name: q
+          in: query
+          description: 在 label / slug 上小写匹配（LIKE 通配符已转义）
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: 分页的分类词表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminClassificationList'
+        '400':
+          description: 维度取值不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 classification.edit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/admin/classifications/{id}:
+    patch:
+      operationId: updateAdminClassification
+      tags: [治理]
+      summary: 改一个分类项
+      description: |
+        只改展示层：`label` / `description` / `sort`。**不改 slug**——它是筛选参数与
+        分类页地址的一部分；改名等于让已发出的链接指向别处。停用（deprecated）也不在这里：
+        引用数不为 0 时停用会让作品指向一个打不开的分类。
+
+        三个字段都可省略，但至少要传一个；一次改多项时按「读当前值 → 覆盖传了的」处理。
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateClassificationRequest'
+      responses:
+        '200':
+          description: 改完之后的这一项
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminClassification'
+        '400':
+          description: 三个字段都没传，或取值不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: 未登录或会话已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 没有 classification.edit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 没有这个分类项
           content:
             application/json:
               schema:
@@ -5448,6 +5582,61 @@ components:
       properties:
         value:
           description: 新取值；类型必须与该项的 valueType 一致
+
+    AdminClassification:
+      type: object
+      additionalProperties: false
+      required: [id, dimension, slug, label, description, sort, status, demoCount]
+      properties:
+        id:
+          type: integer
+          format: int64
+        dimension:
+          type: string
+        slug:
+          type: string
+        label:
+          type: string
+        description:
+          type: string
+        sort:
+          type: integer
+        status:
+          type: string
+          description: active / deprecated
+        demoCount:
+          type: integer
+          minimum: 0
+          description: 引用它的作品数（含未发布的作品？不：与公开可见性一致）
+
+    AdminClassificationList:
+      type: object
+      additionalProperties: false
+      required: [items, page, pageSize, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminClassification'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+
+    UpdateClassificationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          maxLength: 40
+        description:
+          type: string
+          maxLength: 500
+        sort:
+          type: integer
 
   securitySchemes:
     sessionCookie:

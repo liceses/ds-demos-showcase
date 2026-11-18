@@ -82,6 +82,14 @@ func (s *stub) UpdateSiteSetting(_ http.ResponseWriter, _ *http.Request, key str
 	s.hits = append(s.hits, "setting:"+key)
 }
 
+func (s *stub) ListAdminClassifications(_ http.ResponseWriter, _ *http.Request, _ api.ListAdminClassificationsParams) {
+	s.hits = append(s.hits, "admin-classifications")
+}
+
+func (s *stub) UpdateAdminClassification(_ http.ResponseWriter, _ *http.Request, id int64) {
+	s.hits = append(s.hits, "classification:"+strconv.FormatInt(id, 10))
+}
+
 func (s *stub) UpdateMyPreference(http.ResponseWriter, *http.Request) {
 	s.hits = append(s.hits, "update-preference")
 }
@@ -274,6 +282,8 @@ func TestRouterUsesContractPaths(t *testing.T) {
 		{http.MethodGet, "/api/v1/admin/audit/42", "audit:42"},
 		{http.MethodGet, "/api/v1/admin/settings", "settings"},
 		{http.MethodPut, "/api/v1/admin/settings/page.default_size", "setting:page.default_size"},
+		{http.MethodGet, "/api/v1/admin/classifications", "admin-classifications"},
+		{http.MethodPatch, "/api/v1/admin/classifications/7", "classification:7"},
 		{http.MethodPut, "/api/v1/me/preferences", "update-preference"},
 		{http.MethodPost, "/api/v1/auth/register", "register"},
 		{http.MethodPost, "/api/v1/auth/login", "login"},

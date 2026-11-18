@@ -49,6 +49,22 @@
         }
       }
     ],
+    "GET /api/v1/admin/classifications": [
+      {
+        "case": "维度拼错 400；筛选逐行生效",
+        "test": {
+          "file": "backend/internal/httpapi/admin_classifications_integration_test.go",
+          "name": "TestIntegrationAdminClassificationsListAndUpdate"
+        }
+      },
+      {
+        "case": "没有 classification.edit 时 403；未登录 401",
+        "test": {
+          "file": "backend/internal/httpapi/admin_classifications_integration_test.go",
+          "name": "TestIntegrationAdminClassificationsRequirePermission"
+        }
+      }
+    ],
     "GET /api/v1/admin/inbox": [
       {
         "case": "没有会话时 401",
@@ -318,6 +334,29 @@
         "test": {
           "file": "backend/internal/httpapi/handlers_test.go",
           "name": "TestHealthzDatabaseDownDoesNotLeak"
+        }
+      }
+    ],
+    "PATCH /api/v1/admin/classifications/{id}": [
+      {
+        "case": "什么字段都不传 400；label 为空 400",
+        "test": {
+          "file": "backend/internal/httpapi/admin_classifications_integration_test.go",
+          "name": "TestIntegrationAdminClassificationsListAndUpdate"
+        }
+      },
+      {
+        "case": "未知 id 404",
+        "test": {
+          "file": "backend/internal/httpapi/admin_classifications_integration_test.go",
+          "name": "TestIntegrationAdminClassificationsListAndUpdate"
+        }
+      },
+      {
+        "case": "改动写 classification 审计",
+        "test": {
+          "file": "backend/internal/httpapi/admin_classifications_integration_test.go",
+          "name": "TestIntegrationAdminClassificationsListAndUpdate"
         }
       }
     ],

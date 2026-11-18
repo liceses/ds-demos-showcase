@@ -81,3 +81,39 @@ JOIN classifications c ON c.id = dc.classification_id
 JOIN classification_dimensions dm ON dm.dimension = c.dimension
 WHERE dc.demo_id = ANY(sqlc.arg(demo_ids)::bigint[])
 ORDER BY dc.demo_id, dm.sort, c.sort, c.slug;
+-- name: ListAdminClassifications :many
+-- 管理端词表：三个维度、含 deprecated。demoCount 的可见性口径与公开列表一致
+--（见 classifications.sql 文件头），否则「有 12 件作品」与点进去看到的不一致。
+SELECT c.id, c.dimension, c.slug, c.label, c.description, c.sort, c.status,
+       (SELECT count(*) FROM demo_classifications dc WHERE dc.classification_id = c.id)::bigint AS demo_count
+FROM classifications c
+WHERE (sqlc.arg(dimension)::text = '' OR c.dimension = sqlc.arg(dimension)::text)
+  AND (sqlc.arg(q)::text = ''
+       OR lower(c.label) LIKE sqlc.arg(q)::text
+       OR lower(c.slug) LIKE sqlc.arg(q)::text)
+ORDER BY c.dimension, c.sort, c.label
+LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(row_offset);
+
+-- name: CountAdminClassifications :one
+-- 与 ListAdminClassifications 的 WHERE 逐字一致。
+SELECT count(*)
+FROM classifications c
+WHERE (sqlc.arg(dimension)::text = '' OR c.dimension = sqlc.arg(dimension)::text)
+  AND (sqlc.arg(q)::text = ''
+       OR lower(c.label) LIKE sqlc.arg(q)::text
+       OR lower(c.slug) LIKE sqlc.arg(q)::text);
+
+-- name: GetAdminClassification :one
+SELECT c.id, c.dimension, c.slug, c.label, c.description, c.sort, c.status,
+       (SELECT count(*) FROM demo_classifications dc WHERE dc.classification_id = c.id)::bigint AS demo_count
+FROM classifications c
+WHERE c.id = sqlc.arg(id);
+
+-- name: UpdateClassification :exec
+-- 只改展示层：label / description / sort。slug 是地址与筛选参数的一部分，不在这里改。
+UPDATE classifications
+SET label = sqlc.arg(label)::text,
+    description = sqlc.arg(description)::text,
+    sort = sqlc.arg(sort),
+    updated_at = now()
+WHERE id = sqlc.arg(id);

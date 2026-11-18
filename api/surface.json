@@ -12,6 +12,58 @@
         "optional": false
       }
     },
+    "AdminClassification": {
+      "demoCount": {
+        "type": "int",
+        "optional": false
+      },
+      "description": {
+        "type": "string",
+        "optional": false
+      },
+      "dimension": {
+        "type": "string",
+        "optional": false
+      },
+      "id": {
+        "type": "int64",
+        "optional": false
+      },
+      "label": {
+        "type": "string",
+        "optional": false
+      },
+      "slug": {
+        "type": "string",
+        "optional": false
+      },
+      "sort": {
+        "type": "int",
+        "optional": false
+      },
+      "status": {
+        "type": "string",
+        "optional": false
+      }
+    },
+    "AdminClassificationList": {
+      "items": {
+        "type": "[]AdminClassification",
+        "optional": false
+      },
+      "page": {
+        "type": "int",
+        "optional": false
+      },
+      "pageSize": {
+        "type": "int",
+        "optional": false
+      },
+      "total": {
+        "type": "int",
+        "optional": false
+      }
+    },
     "AdminUser": {
       "createdAt": {
         "type": "time.Time",
@@ -1716,6 +1768,20 @@
         "optional": false
       }
     },
+    "UpdateClassificationRequest": {
+      "description": {
+        "type": "string",
+        "optional": true
+      },
+      "label": {
+        "type": "string",
+        "optional": true
+      },
+      "sort": {
+        "type": "int",
+        "optional": true
+      }
+    },
     "UpdatePreferenceRequest": {
       "key": {
         "type": "string",
@@ -2000,6 +2066,11 @@
       "pending",
       "rejected"
     ],
+    "ListAdminClassificationsParamsDimension": [
+      "genre",
+      "subject",
+      "technique"
+    ],
     "ListDemosParamsSort": [
       "hot",
       "latest",
@@ -2038,6 +2109,16 @@
     },
     "GET /api/v1/admin/audit/{id}": {
       "method": "GetAuditLog",
+      "pathParams": 1,
+      "params": null
+    },
+    "GET /api/v1/admin/classifications": {
+      "method": "ListAdminClassifications",
+      "pathParams": 0,
+      "params": "ListAdminClassificationsParams"
+    },
+    "PATCH /api/v1/admin/classifications/{id}": {
+      "method": "UpdateAdminClassification",
       "pathParams": 1,
       "params": null
     },

@@ -11,6 +11,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAdminClassifications = `-- name: CountAdminClassifications :one
+SELECT count(*)
+FROM classifications c
+WHERE ($1::text = '' OR c.dimension = $1::text)
+  AND ($2::text = ''
+       OR lower(c.label) LIKE $2::text
+       OR lower(c.slug) LIKE $2::text)
+`
+
+type CountAdminClassificationsParams struct {
+	Dimension string
+	Q         string
+}
+
+// 与 ListAdminClassifications 的 WHERE 逐字一致。
+func (q *Queries) CountAdminClassifications(ctx context.Context, arg CountAdminClassificationsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countAdminClassifications, arg.Dimension, arg.Q)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteDemoClassifications = `-- name: DeleteDemoClassifications :exec
 DELETE FROM demo_classifications WHERE demo_id = $1
 `
@@ -20,6 +42,40 @@ DELETE FROM demo_classifications WHERE demo_id = $1
 func (q *Queries) DeleteDemoClassifications(ctx context.Context, demoID int64) error {
 	_, err := q.db.Exec(ctx, deleteDemoClassifications, demoID)
 	return err
+}
+
+const getAdminClassification = `-- name: GetAdminClassification :one
+SELECT c.id, c.dimension, c.slug, c.label, c.description, c.sort, c.status,
+       (SELECT count(*) FROM demo_classifications dc WHERE dc.classification_id = c.id)::bigint AS demo_count
+FROM classifications c
+WHERE c.id = $1
+`
+
+type GetAdminClassificationRow struct {
+	ID          int64
+	Dimension   string
+	Slug        string
+	Label       string
+	Description string
+	Sort        int32
+	Status      string
+	DemoCount   int64
+}
+
+func (q *Queries) GetAdminClassification(ctx context.Context, id int64) (GetAdminClassificationRow, error) {
+	row := q.db.QueryRow(ctx, getAdminClassification, id)
+	var i GetAdminClassificationRow
+	err := row.Scan(
+		&i.ID,
+		&i.Dimension,
+		&i.Slug,
+		&i.Label,
+		&i.Description,
+		&i.Sort,
+		&i.Status,
+		&i.DemoCount,
+	)
+	return i, err
 }
 
 const getClassificationsBySlugs = `-- name: GetClassificationsBySlugs :many
@@ -80,6 +136,72 @@ type InsertDemoClassificationParams struct {
 func (q *Queries) InsertDemoClassification(ctx context.Context, arg InsertDemoClassificationParams) error {
 	_, err := q.db.Exec(ctx, insertDemoClassification, arg.DemoID, arg.Dimension, arg.ClassificationID)
 	return err
+}
+
+const listAdminClassifications = `-- name: ListAdminClassifications :many
+SELECT c.id, c.dimension, c.slug, c.label, c.description, c.sort, c.status,
+       (SELECT count(*) FROM demo_classifications dc WHERE dc.classification_id = c.id)::bigint AS demo_count
+FROM classifications c
+WHERE ($1::text = '' OR c.dimension = $1::text)
+  AND ($2::text = ''
+       OR lower(c.label) LIKE $2::text
+       OR lower(c.slug) LIKE $2::text)
+ORDER BY c.dimension, c.sort, c.label
+LIMIT $4 OFFSET $3
+`
+
+type ListAdminClassificationsParams struct {
+	Dimension string
+	Q         string
+	RowOffset int32
+	RowLimit  int32
+}
+
+type ListAdminClassificationsRow struct {
+	ID          int64
+	Dimension   string
+	Slug        string
+	Label       string
+	Description string
+	Sort        int32
+	Status      string
+	DemoCount   int64
+}
+
+// 管理端词表：三个维度、含 deprecated。demoCount 的可见性口径与公开列表一致
+// （见 classifications.sql 文件头），否则「有 12 件作品」与点进去看到的不一致。
+func (q *Queries) ListAdminClassifications(ctx context.Context, arg ListAdminClassificationsParams) ([]ListAdminClassificationsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminClassifications,
+		arg.Dimension,
+		arg.Q,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAdminClassificationsRow{}
+	for rows.Next() {
+		var i ListAdminClassificationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Dimension,
+			&i.Slug,
+			&i.Label,
+			&i.Description,
+			&i.Sort,
+			&i.Status,
+			&i.DemoCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listClassifications = `-- name: ListClassifications :many
@@ -286,4 +408,31 @@ func (q *Queries) ListDimensions(ctx context.Context) ([]ListDimensionsRow, erro
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateClassification = `-- name: UpdateClassification :exec
+UPDATE classifications
+SET label = $1::text,
+    description = $2::text,
+    sort = $3,
+    updated_at = now()
+WHERE id = $4
+`
+
+type UpdateClassificationParams struct {
+	Label       string
+	Description string
+	Sort        int32
+	ID          int64
+}
+
+// 只改展示层：label / description / sort。slug 是地址与筛选参数的一部分，不在这里改。
+func (q *Queries) UpdateClassification(ctx context.Context, arg UpdateClassificationParams) error {
+	_, err := q.db.Exec(ctx, updateClassification,
+		arg.Label,
+		arg.Description,
+		arg.Sort,
+		arg.ID,
+	)
+	return err
 }

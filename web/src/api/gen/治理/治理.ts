@@ -8,8 +8,8 @@
  * 生命周期（下架 / 重新上架 / 软删 / 恢复）、版本历史与回滚、浏览计数、模型目录、
  * 模型目录同步与导入（含批量）、分类目录与筛选、作品评分（一人一票，可改可撤）、
  * 作品榜与相关推荐、我的作品、渠道上架与撤下，
- * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数，
- * 共 60 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
+ * 以及身份（注册 / 邮箱验证 / 登录 / 登出 / 我是谁 / 发验证码 / 找回密码）与作者公开页、本人资料读写、偏好设置、浏览历史、第三方基准目录、管理端收件箱、账号列表与改角色 / 改状态、审计列表与详情、站点参数、分类词表管理，
+ * 共 62 个端点。实现全部已接入并有集成测试覆盖。这个数字由 `scripts/check-api-doc.mjs` 核对
  * （它漂过两次：三个 → 18 → 24，都是 review 读出来的），改端点时不用记着手改。
  *
  * 不在契约里的两个端点：`GET /preview/{slug}/*` 与 `GET /download/{slug}`。
@@ -32,6 +32,8 @@
 import type {
   AccountRoleRequest,
   AccountStatusRequest,
+  AdminClassification,
+  AdminClassificationList,
   AdminUser,
   AdminUserList,
   AuditEntryDetail,
@@ -41,6 +43,7 @@ import type {
   DemoChannelResult,
   Error,
   InboxSummary,
+  ListAdminClassificationsParams,
   ListAdminUsersParams,
   ListAuditLogParams,
   ListDemoReviewQueueParams,
@@ -61,6 +64,7 @@ import type {
   ReviewResult,
   Setting,
   SettingList,
+  UpdateClassificationRequest,
   UpdateSettingRequest
 } from '../model';
 
@@ -610,6 +614,170 @@ export const getAuditLog = async (id: number, options?: RequestInit): Promise<ge
 
   const data: getAuditLogResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as getAuditLogResponse
+}
+
+
+export type listAdminClassificationsResponse200 = {
+  data: AdminClassificationList
+  status: 200
+}
+
+export type listAdminClassificationsResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type listAdminClassificationsResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type listAdminClassificationsResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type listAdminClassificationsResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type listAdminClassificationsResponseSuccess = (listAdminClassificationsResponse200) & {
+  headers: Headers;
+};
+export type listAdminClassificationsResponseError = (listAdminClassificationsResponse400 | listAdminClassificationsResponse401 | listAdminClassificationsResponse403 | listAdminClassificationsResponse503) & {
+  headers: Headers;
+};
+
+export type listAdminClassificationsResponse = (listAdminClassificationsResponseSuccess | listAdminClassificationsResponseError)
+
+export const getListAdminClassificationsUrl = (params?: ListAdminClassificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/classifications?${stringifiedParams}` : `/api/v1/admin/classifications`
+}
+
+/**
+ * 列出全部三个维度的分类项，**含 deprecated 的**（公开列表只出 active 的）。
+ * `demoCount` 是引用数，用来判断一项还能不能停用。
+ *
+ * 需要 `classification.edit`。
+ * @summary 分类词表（管理端）
+ */
+export const listAdminClassifications = async (params?: ListAdminClassificationsParams, options?: RequestInit): Promise<listAdminClassificationsResponse> => {
+
+  const res = await fetch(getListAdminClassificationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listAdminClassificationsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listAdminClassificationsResponse
+}
+
+
+export type updateAdminClassificationResponse200 = {
+  data: AdminClassification
+  status: 200
+}
+
+export type updateAdminClassificationResponse400 = {
+  data: Error
+  status: 400
+}
+
+export type updateAdminClassificationResponse401 = {
+  data: Error
+  status: 401
+}
+
+export type updateAdminClassificationResponse403 = {
+  data: Error
+  status: 403
+}
+
+export type updateAdminClassificationResponse404 = {
+  data: Error
+  status: 404
+}
+
+export type updateAdminClassificationResponse503 = {
+  data: Error
+  status: 503
+}
+
+export type updateAdminClassificationResponseSuccess = (updateAdminClassificationResponse200) & {
+  headers: Headers;
+};
+export type updateAdminClassificationResponseError = (updateAdminClassificationResponse400 | updateAdminClassificationResponse401 | updateAdminClassificationResponse403 | updateAdminClassificationResponse404 | updateAdminClassificationResponse503) & {
+  headers: Headers;
+};
+
+export type updateAdminClassificationResponse = (updateAdminClassificationResponseSuccess | updateAdminClassificationResponseError)
+
+export const getUpdateAdminClassificationUrl = (id: number,) => {
+
+
+
+
+  return `/api/v1/admin/classifications/${id}`
+}
+
+/**
+ * 只改展示层：`label` / `description` / `sort`。**不改 slug**——它是筛选参数与
+ * 分类页地址的一部分；改名等于让已发出的链接指向别处。停用（deprecated）也不在这里：
+ * 引用数不为 0 时停用会让作品指向一个打不开的分类。
+ *
+ * 三个字段都可省略，但至少要传一个；一次改多项时按「读当前值 → 覆盖传了的」处理。
+ * @summary 改一个分类项
+ */
+export const updateAdminClassification = async (id: number,
+    updateClassificationRequest: UpdateClassificationRequest, options?: RequestInit): Promise<updateAdminClassificationResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getUpdateAdminClassificationUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(updateClassificationRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateAdminClassificationResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as updateAdminClassificationResponse
 }
 
 

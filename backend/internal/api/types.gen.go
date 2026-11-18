@@ -44,9 +44,9 @@ const (
 
 // Defines values for ClassificationRefDimension.
 const (
-	Genre     ClassificationRefDimension = "genre"
-	Subject   ClassificationRefDimension = "subject"
-	Technique ClassificationRefDimension = "technique"
+	ClassificationRefDimensionGenre     ClassificationRefDimension = "genre"
+	ClassificationRefDimensionSubject   ClassificationRefDimension = "subject"
+	ClassificationRefDimensionTechnique ClassificationRefDimension = "technique"
 )
 
 // Defines values for DemoChannelLang.
@@ -255,6 +255,13 @@ const (
 	SubmissionResultModerationStateRejected SubmissionResultModerationState = "rejected"
 )
 
+// Defines values for ListAdminClassificationsParamsDimension.
+const (
+	ListAdminClassificationsParamsDimensionGenre     ListAdminClassificationsParamsDimension = "genre"
+	ListAdminClassificationsParamsDimensionSubject   ListAdminClassificationsParamsDimension = "subject"
+	ListAdminClassificationsParamsDimensionTechnique ListAdminClassificationsParamsDimension = "technique"
+)
+
 // Defines values for ListDemosParamsSort.
 const (
 	Hot    ListDemosParamsSort = "hot"
@@ -307,6 +314,29 @@ type AccountStatus string
 type AccountStatusRequest struct {
 	// Status 只接受 active / suspended / banned；pending 与 deleted 不在管理端能设的范围内
 	Status string `json:"status"`
+}
+
+// AdminClassification defines model for AdminClassification.
+type AdminClassification struct {
+	// DemoCount 引用它的作品数（含未发布的作品？不：与公开可见性一致）
+	DemoCount   int    `json:"demoCount"`
+	Description string `json:"description"`
+	Dimension   string `json:"dimension"`
+	Id          int64  `json:"id"`
+	Label       string `json:"label"`
+	Slug        string `json:"slug"`
+	Sort        int    `json:"sort"`
+
+	// Status active / deprecated
+	Status string `json:"status"`
+}
+
+// AdminClassificationList defines model for AdminClassificationList.
+type AdminClassificationList struct {
+	Items    []AdminClassification `json:"items"`
+	Page     int                   `json:"page"`
+	PageSize int                   `json:"pageSize"`
+	Total    int                   `json:"total"`
 }
 
 // AdminUser defines model for AdminUser.
@@ -1683,6 +1713,13 @@ type SubmissionResult struct {
 // SubmissionResultModerationState defines model for SubmissionResult.ModerationState.
 type SubmissionResultModerationState string
 
+// UpdateClassificationRequest defines model for UpdateClassificationRequest.
+type UpdateClassificationRequest struct {
+	Description *string `json:"description,omitempty"`
+	Label       *string `json:"label,omitempty"`
+	Sort        *int    `json:"sort,omitempty"`
+}
+
 // UpdatePreferenceRequest defines model for UpdatePreferenceRequest.
 type UpdatePreferenceRequest struct {
 	Key string `json:"key"`
@@ -1727,6 +1764,20 @@ type ListAuditLogParams struct {
 	Page       *int    `form:"page,omitempty" json:"page,omitempty"`
 	PageSize   *int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
+
+// ListAdminClassificationsParams defines parameters for ListAdminClassifications.
+type ListAdminClassificationsParams struct {
+	// Dimension 只出这个维度；省略表示全部
+	Dimension *ListAdminClassificationsParamsDimension `form:"dimension,omitempty" json:"dimension,omitempty"`
+
+	// Q 在 label / slug 上小写匹配（LIKE 通配符已转义）
+	Q        *string `form:"q,omitempty" json:"q,omitempty"`
+	Page     *int    `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// ListAdminClassificationsParamsDimension defines parameters for ListAdminClassifications.
+type ListAdminClassificationsParamsDimension string
 
 // ListModelCatalogParams defines parameters for ListModelCatalog.
 type ListModelCatalogParams struct {
@@ -2011,6 +2062,9 @@ type ListRecommendationsParams struct {
 	// Limit 返回条数，越界回 400，不静默截断。
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// UpdateAdminClassificationJSONRequestBody defines body for UpdateAdminClassification for application/json ContentType.
+type UpdateAdminClassificationJSONRequestBody = UpdateClassificationRequest
 
 // AddDemoChannelJSONRequestBody defines body for AddDemoChannel for application/json ContentType.
 type AddDemoChannelJSONRequestBody = DemoChannelRequest

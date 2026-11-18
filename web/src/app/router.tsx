@@ -26,6 +26,7 @@ import { ModelPage } from '@/routes/ModelPage';
 import { RankingsPage } from '@/routes/RankingsPage';
 import { SearchPage } from '@/routes/SearchPage';
 import { AdminReviewPage } from '@/routes/AdminReviewPage';
+import { AdminUsersPage } from '@/routes/AdminUsersPage';
 import { MyDemosPage } from '@/routes/MyDemosPage';
 import { NotFoundPage } from '@/routes/NotFoundPage';
 import { AppLayout } from './AppLayout';
@@ -87,6 +88,7 @@ export const router = createBrowserRouter([
       page('my/demos', <Navigate to="/me/demos" replace />),
       page('admin', <Navigate to="/admin/inbox" replace />),
       page('admin/inbox', <AdminInboxPage />),
+      page('admin/users', <AdminUsersPage />),
       page('admin/reviews', <AdminReviewPage />),
       page('about', <AboutPage />),
       page('admin/models', <AdminModelsPage />),

@@ -5,6 +5,8 @@ import { AuthorPage } from '@/routes/AuthorPage';
 import { BenchmarkDetailPage } from '@/routes/BenchmarkDetailPage';
 import { BenchmarkListPage } from '@/routes/BenchmarkListPage';
 import { ClassificationPage } from '@/routes/ClassificationPage';
+import { CollectionDetailPage } from '@/routes/CollectionDetailPage';
+import { CollectionsPage } from '@/routes/CollectionsPage';
 import { DemoDetailPage } from '@/routes/DemoDetailPage';
 import { ExplorePage } from '@/routes/ExplorePage';
 import { EditDemoPage } from '@/routes/EditDemoPage';
@@ -87,6 +89,8 @@ export const router = createBrowserRouter([
       page('me/settings/profile', <ProfileSettingsPage />),
       page('me/settings/preferences', <PreferencesPage />),
       page('me/history', <HistoryPage />),
+      page('me/collections', <CollectionsPage />),
+      page('me/collections/:id', <CollectionDetailPage />),
       // 旧路径留一版重定向（信息架构 §6.3 的退场条件写在那里）：
       // 站外链接与老书签不该因为改名而 404。
       page('my/demos', <Navigate to="/me/demos" replace />),

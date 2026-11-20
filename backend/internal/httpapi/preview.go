@@ -18,6 +18,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/demo"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/platform/storage"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
@@ -72,11 +73,23 @@ type Preview struct {
 	queries  *store.Queries
 	files    storage.Store
 	identity *identity.Service
+
+	// authorizer 是「作者本人，或持 demo.review」里**权限那一半**的入口。
+	// 与 Handler 不同的是：NewPreview 有七个调用点（含测试），为一个接线改签名
+	// 收益为零——两半都在时就地组装，缺一半就当作不放行。
+	authorizer *identity.Authorizer
 }
 
 // NewPreview 组装预览处理器。files 为 nil 表示存储未接线，所有预览返回 404。
+//
+// identity 与 queries 都在时才组装 Authorizer：任一为 nil 时 Check 视为不放行，
+// 与改造前「读不到会话 / 没库可查权限 → 不能看草稿」同义。
 func NewPreview(queries *store.Queries, files storage.Store, identitySvc *identity.Service) *Preview {
-	return &Preview{queries: queries, files: files, identity: identitySvc}
+	p := &Preview{queries: queries, files: files, identity: identitySvc}
+	if queries != nil && identitySvc != nil {
+		p.authorizer = identity.NewAuthorizer(identitySvc, identity.NewStorePermissionChecker(queries))
+	}
+	return p
 }
 
 // ServeHTTP 处理 `/preview/{slug}/{rest...}`。
@@ -359,10 +372,13 @@ func (p *Preview) mayPreviewDraft(ctx context.Context, r *http.Request, authorSu
 	if authorSub != "" && me.Sub == authorSub {
 		return true
 	}
-	ok, err := p.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           me.Sub,
-		PermissionKey: "demo.review",
-	})
+	// 权限这一段走 Authorizer 的按 sub 检查：与端点鉴权同一个词（demo.PermReview）、
+	// 同一条 seam。作者判断仍在前面、仍然先查回账号再判归属——两段不合并：
+	// 这里手里已经有 author_sub，revisions 那边只有 slug，合并会多查一次库。
+	if p.authorizer == nil {
+		return false
+	}
+	ok, err := p.authorizer.Check(ctx, me.Sub, demo.PermReview)
 	if err != nil {
 		slog.Error("preview: 查权限失败", "sub", me.Sub, "err", err)
 		return false

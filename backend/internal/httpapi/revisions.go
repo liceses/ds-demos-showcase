@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -11,7 +12,6 @@ import (
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/demo"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
-	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
 
 // 版本历史与回滚的传输层。
@@ -103,11 +103,15 @@ func (h *Handler) maySeeRevisions(ctx context.Context, slug string, account iden
 	if row.AuthorSub != "" && row.AuthorSub == account.Sub {
 		return true
 	}
-	ok, err := h.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           account.Sub,
-		PermissionKey: "demo.review",
-	})
+	// 权限这一段改走 Authorizer 的按 sub 检查（与端点鉴权同一个词 demo.PermReview）。
+	// 时序不动：作者判断在前，权限判断在后。查权限出错时**不放行但留痕**——
+	// 放行等于把所有人的草稿版本公开，而静默拒绝会让排障时看不出这是一次故障。
+	if h.authorizer == nil {
+		return false
+	}
+	ok, err := h.authorizer.Check(ctx, account.Sub, demo.PermReview)
 	if err != nil {
+		slog.Error("revisions: 查权限失败", "sub", account.Sub, "err", err)
 		return false
 	}
 	return ok

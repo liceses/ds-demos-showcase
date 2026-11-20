@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
-	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
+	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/demo"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
 
@@ -27,10 +27,6 @@ import (
 // 「还没发布」不是错误配置：没有上架渠道就没有精选位可挂。400 说的是
 // 「这件作品现在不能进精选」，不是「你路径写错了」。
 func (h *Handler) ListFeatured(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 	if _, ok := h.requireFeatured(ctx, w, r); !ok {
@@ -55,13 +51,9 @@ func (h *Handler) ListFeatured(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) SetDemoFeatured(w http.ResponseWriter, r *http.Request, slug string) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireFeatured(ctx, w, r)
+	actor, ok := h.requireFeatured(ctx, w, r)
 	if !ok {
 		return
 	}
@@ -116,7 +108,7 @@ func (h *Handler) SetDemoFeatured(w http.ResponseWriter, r *http.Request, slug s
 		ID:            channel.ID,
 		Featured:      body.Featured,
 		FeaturedOrder: order,
-		CuratedBy:     pgtype.Int8{Int64: account.ID, Valid: true},
+		CuratedBy:     pgtype.Int8{Int64: actor.AccountID, Valid: true},
 	}); err != nil {
 		unavailable(w, err)
 		return
@@ -139,8 +131,8 @@ func (h *Handler) SetDemoFeatured(w http.ResponseWriter, r *http.Request, slug s
 		"order":    orderValue,
 	})
 	if err := h.queries.InsertAuditLog(ctx, store.InsertAuditLogParams{
-		ActorID:    pgtype.Int8{Int64: account.ID, Valid: true},
-		ActorRole:  account.Role,
+		ActorID:    pgtype.Int8{Int64: actor.AccountID, Valid: true},
+		ActorRole:  actor.Role,
 		Action:     action,
 		EntityType: "demo",
 		EntityID:   channel.DemoID,
@@ -157,7 +149,7 @@ func (h *Handler) SetDemoFeatured(w http.ResponseWriter, r *http.Request, slug s
 		Title:         textPtr(channel.Title),
 		Channel:       channel.Channel,
 		FeaturedOrder: orderValue,
-		CuratedBy:     &account.ID,
+		CuratedBy:     &actor.AccountID,
 	}
 	if !body.Featured {
 		item.CuratedBy = nil
@@ -166,29 +158,11 @@ func (h *Handler) SetDemoFeatured(w http.ResponseWriter, r *http.Request, slug s
 }
 
 // requireFeatured 校验会话与 demo.featured。失败时已写好响应。
-func (h *Handler) requireFeatured(ctx context.Context, w http.ResponseWriter, r *http.Request) (identity.Account, bool) {
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return account, false
-		}
-		h.writeIdentityError(w, err)
-		return account, false
-	}
-	allowed, err := h.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           account.Sub,
-		PermissionKey: "demo.featured",
-	})
-	if err != nil {
-		unavailable(w, err)
-		return account, false
-	}
-	if !allowed {
-		writeError(w, http.StatusForbidden, api.Forbidden, "没有精选的权限")
-		return account, false
-	}
-	return account, true
+//
+// 接线检查、会话读取、权限查询与 401/403/503 的映射全部走适配层：这里只剩
+// 「用哪个权限键、无权限说什么」两件事。
+func (h *Handler) requireFeatured(ctx context.Context, w http.ResponseWriter, r *http.Request) (demo.Actor, bool) {
+	return h.requireDemoActor(ctx, w, r, demo.PermFeatured, "没有精选的权限")
 }
 
 func intOrNil(value pgtype.Int4) *int {

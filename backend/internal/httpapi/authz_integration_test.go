@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
+	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/demo"
+	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/model"
 )
 
 // 「暂停放行、封禁拒绝」在 HTTP 层的第一次落地：同一份会话 cookie，账号被暂停时
@@ -58,5 +60,34 @@ func TestIntegrationSuspendedAndBannedSession(t *testing.T) {
 	}
 	if body.Code != api.Forbidden || body.Message != "账号已被封禁" {
 		t.Fatalf("封禁的响应体变了: %+v", body)
+	}
+}
+
+// 权限键常量必须与库里的种子逐字一致。
+//
+// 键的取值是**数据**（permissions 表，标准对象 §EN-4），常量只是给它起了个编译期的
+// 名字。改一个没有配套迁移的值，端点会去查一个永远为空的键，把「有权限」判成
+// 「没权限」——那种改动在任何编译期检查里都合法，只有这条用例会红。
+//
+// 种子分别在 db/schema/20-governance.sql、db/migrations/0011 与 db/migrations/0020。
+// 这里不复制种子，直接问库。
+func TestIntegrationPermissionKeysMatchSeed(t *testing.T) {
+	pool := integrationPool(t)
+	ctx := context.Background()
+
+	for _, key := range []struct{ name, value string }{
+		{"demo.PermReview", demo.PermReview},
+		{"demo.PermPublish", demo.PermPublish},
+		{"demo.PermFeatured", demo.PermFeatured},
+		{"model.PermImport", model.PermImport},
+	} {
+		var exists bool
+		if err := pool.QueryRow(ctx,
+			"SELECT EXISTS (SELECT 1 FROM permissions WHERE key = $1)", key.value).Scan(&exists); err != nil {
+			t.Fatalf("查权限键 %s 失败: %v", key.name, err)
+		}
+		if !exists {
+			t.Fatalf("%s = %q 不在 permissions 表里（常量与迁移种子走样）", key.name, key.value)
+		}
 	}
 }

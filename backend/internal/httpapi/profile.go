@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
-	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
 
@@ -61,25 +60,15 @@ func (h *Handler) GetUserProfile(w http.ResponseWriter, r *http.Request, usernam
 // 与公开资料页共用同一个响应模型：本人看自己不额外给邮箱——邮箱在 `GET /me` 里。
 // 同一个值有两条读法时，其中一条迟早会忘了脱敏。
 func (h *Handler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
+	actor, ok := h.requireActor(ctx, w, r)
+	if !ok {
 		return
 	}
 
-	row, err := h.queries.GetMyProfile(ctx, account.Sub)
+	row, err := h.queries.GetMyProfile(ctx, actor.Sub)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			// 账号在但资料行缺：数据不一致，不是「没这个人」。
@@ -106,21 +95,11 @@ func (h *Handler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 // 它是作者页地址的一部分（/u/:username）。改名等于让所有已发出的链接同时失效，
 // 那要一条带重定向历史的路径，不是这个端点顺手能做的事。
 func (h *Handler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
+	actor, ok := h.requireActor(ctx, w, r)
+	if !ok {
 		return
 	}
 
@@ -130,7 +109,7 @@ func (h *Handler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	row, err := h.queries.GetMyProfile(ctx, account.Sub)
+	row, err := h.queries.GetMyProfile(ctx, actor.Sub)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, api.NotFound, "资料不存在")
@@ -160,14 +139,14 @@ func (h *Handler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 	if err := h.queries.UpdateMyProfile(ctx, store.UpdateMyProfileParams{
 		DisplayName: displayName,
 		Bio:         bio,
-		Sub:         account.Sub,
+		Sub:         actor.Sub,
 	}); err != nil {
 		unavailable(w, err)
 		return
 	}
 
 	// 重新读一次：头像与加入时间不在 profiles 表里，改完必须回到同一个形状。
-	updated, err := h.queries.GetMyProfile(ctx, account.Sub)
+	updated, err := h.queries.GetMyProfile(ctx, actor.Sub)
 	if err != nil {
 		unavailable(w, err)
 		return

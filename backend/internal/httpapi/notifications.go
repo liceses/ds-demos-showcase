@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
@@ -20,13 +19,9 @@ import (
 //
 // 它改的是这条通知的一个字段；同一条路径既能标已读也能标未读，前端不必记两个地址。
 func (h *Handler) ListMyNotifications(w http.ResponseWriter, r *http.Request, params api.ListMyNotificationsParams) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
@@ -35,13 +30,13 @@ func (h *Handler) ListMyNotifications(w http.ResponseWriter, r *http.Request, pa
 		return
 	}
 
-	counts, err := h.queries.CountMyNotifications(ctx, account.ID)
+	counts, err := h.queries.CountMyNotifications(ctx, actor.AccountID)
 	if err != nil {
 		unavailable(w, err)
 		return
 	}
 	rows, err := h.queries.ListMyNotifications(ctx, store.ListMyNotificationsParams{
-		AccountID: account.ID,
+		AccountID: actor.AccountID,
 		RowLimit:  int32(pageSize),
 		RowOffset: int32((page - 1) * pageSize),
 	})
@@ -77,13 +72,9 @@ func (h *Handler) ListMyNotifications(w http.ResponseWriter, r *http.Request, pa
 }
 
 func (h *Handler) MarkNotificationRead(w http.ResponseWriter, r *http.Request, id int64) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
@@ -97,9 +88,9 @@ func (h *Handler) MarkNotificationRead(w http.ResponseWriter, r *http.Request, i
 	var affected int64
 	var err error
 	if body.Read {
-		affected, err = h.queries.MarkNotificationRead(ctx, store.MarkNotificationReadParams{ID: id, AccountID: account.ID})
+		affected, err = h.queries.MarkNotificationRead(ctx, store.MarkNotificationReadParams{ID: id, AccountID: actor.AccountID})
 	} else {
-		affected, err = h.queries.MarkNotificationUnread(ctx, store.MarkNotificationUnreadParams{ID: id, AccountID: account.ID})
+		affected, err = h.queries.MarkNotificationUnread(ctx, store.MarkNotificationUnreadParams{ID: id, AccountID: actor.AccountID})
 	}
 	if err != nil {
 		unavailable(w, err)
@@ -107,7 +98,7 @@ func (h *Handler) MarkNotificationRead(w http.ResponseWriter, r *http.Request, i
 	}
 	if affected == 0 {
 		// 0 行有两种意思：已经是目标状态（幂等），或不是你的 / 不存在。
-		owned, err := h.queries.CountMyNotificationByID(ctx, store.CountMyNotificationByIDParams{ID: id, AccountID: account.ID})
+		owned, err := h.queries.CountMyNotificationByID(ctx, store.CountMyNotificationByIDParams{ID: id, AccountID: actor.AccountID})
 		if err != nil {
 			unavailable(w, err)
 			return
@@ -121,17 +112,13 @@ func (h *Handler) MarkNotificationRead(w http.ResponseWriter, r *http.Request, i
 }
 
 func (h *Handler) MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
-	if _, err := h.queries.MarkAllNotificationsRead(ctx, account.ID); err != nil {
+	if _, err := h.queries.MarkAllNotificationsRead(ctx, actor.AccountID); err != nil {
 		unavailable(w, err)
 		return
 	}

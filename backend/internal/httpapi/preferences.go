@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
-	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
 
@@ -35,25 +34,15 @@ import (
 const prefMaxFallback = 3650
 
 func (h *Handler) ListMyPreferences(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
+	actor, ok := h.requireActor(ctx, w, r)
+	if !ok {
 		return
 	}
 
-	rows, err := h.queries.ListUserPreferences(ctx, account.ID)
+	rows, err := h.queries.ListUserPreferences(ctx, actor.AccountID)
 	if err != nil {
 		unavailable(w, err)
 		return
@@ -79,21 +68,11 @@ func (h *Handler) ListMyPreferences(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) UpdateMyPreference(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
+	actor, ok := h.requireActor(ctx, w, r)
+	if !ok {
 		return
 	}
 
@@ -125,7 +104,7 @@ func (h *Handler) UpdateMyPreference(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.queries.UpsertUserPreference(ctx, store.UpsertUserPreferenceParams{
-		AccountID: account.ID,
+		AccountID: actor.AccountID,
 		Key:       key.Key,
 		ValueType: key.ValueType,
 		Value:     payload,

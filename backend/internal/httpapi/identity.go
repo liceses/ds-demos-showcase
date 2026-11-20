@@ -45,20 +45,20 @@ func toMe(a identity.Account) api.Me {
 }
 
 func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil {
-		writeError(w, http.StatusServiceUnavailable, api.Unavailable, "服务暂时不可用")
+	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
+	defer cancel()
+
+	// 会话门走适配层：未登录 / 封禁 / 未接线与其余会话端点同一套判定与文案。
+	if _, ok := h.requireActorIdentity(ctx, w, r); !ok {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
-	defer cancel()
+	// Actor 只带最小字段（sub、角色、状态），而 /me 要回完整账号（邮箱、等级、加入时间），
+	// 所以同一份 cookie 要再读一次。会话刚在上面确认过，这一步只会因为「刚被吊销」
+	// 或「刚被封禁」而失败，仍按同一套映射回 401 / 403。
 	account, err := h.identity.Me(ctx, readSessionCookie(r))
 	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
+		h.writeAuthError(w, err, "")
 		return
 	}
 	writeJSON(w, http.StatusOK, toMe(account))

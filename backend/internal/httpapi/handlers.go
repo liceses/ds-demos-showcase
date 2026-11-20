@@ -74,6 +74,10 @@ type Handler struct {
 	demos    *demo.Service     // nil 表示作品域未接线
 	models   *model.Service    // nil 表示模型域未接线
 
+	// authorizer 是「谁在调用、他此刻能做什么」的入口。nil 表示会话鉴权未接线，
+	// 受保护端点回 503（见 requireActor）。
+	authorizer *identity.Authorizer
+
 	// maxUploadBytes 是上传包的体积硬上限，用来给请求体套 MaxBytesReader。
 	maxUploadBytes int64
 }
@@ -81,6 +85,12 @@ type Handler struct {
 // New 组装处理器。queries 可以为 nil（未配置数据库），此时业务端点返回 503。
 func New(pinger Pinger, queries *store.Queries, identitySvc *identity.Service, m mailer.Mailer, demos *demo.Service) *Handler {
 	h := &Handler{pinger: pinger, queries: queries, identity: identitySvc, mailer: m, demos: demos}
+	// 会话鉴权两半一起接：只要缺一个（没有库、或身份域没接上），Authorizer 就不成立，
+	// 调用点回 503，而不是让每个 handler 自己判空、自己拼同一句 503。
+	// 生产端的两半分别是身份域 Service（会话）与 store（权限）。
+	if identitySvc != nil && queries != nil {
+		h.authorizer = identity.NewAuthorizer(identitySvc, identity.NewStorePermissionChecker(queries))
+	}
 	if demos != nil {
 		h.maxUploadBytes = demos.MaxPackageBytes()
 	}

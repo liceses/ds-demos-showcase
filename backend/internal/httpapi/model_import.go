@@ -15,7 +15,7 @@ import (
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/demo"
-	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
+	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/model"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
 
@@ -33,31 +33,14 @@ import (
 
 // modelImporter 是模型导入链路唯一的鉴权点。
 //
-// 权限键 `model.import` 与 `entity.edit` 分开：前者管「把上游数据搬进来」，
+// 权限键见 model.PermImport，与 `entity.edit` 分开：前者管「把上游数据搬进来」，
 // 后者管「改一条已有实体」。合成一个键的后果是「只想让人补档案」办不到。
+//
+// 它保留「返回错误、不写响应」的形状：批量导入要把**每一条**的失败原因写进逐条
+// 结果，让一条坏数据失败不能变成整批 401/403。四类结果与 HTTP 适配方法同一口径，
+// 见 demoActorForPermission。
 func (h *Handler) modelImporter(ctx context.Context, r *http.Request) (demo.Actor, error) {
-	if h.identity == nil || h.queries == nil {
-		return demo.Actor{}, errNotWired
-	}
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		return demo.Actor{}, err
-	}
-	ok, err := h.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           account.Sub,
-		PermissionKey: "model.import",
-	})
-	if err != nil {
-		return demo.Actor{}, err
-	}
-	if !ok {
-		return demo.Actor{}, errForbidden
-	}
-	return demo.Actor{
-		AccountID: account.ID,
-		UserID:    account.UserID,
-		Role:      account.Role,
-	}, nil
+	return h.demoActorForPermission(ctx, r, model.PermImport)
 }
 
 // writeModelError 把模型导入链路的错误映射成状态码。
@@ -71,11 +54,11 @@ func (h *Handler) writeModelError(w http.ResponseWriter, err error) {
 // 单独抽出来是因为批量导入要把同一句话写进逐条结果的 `error` 字段，而不是再写一份
 // 映射——两份映射迟早会漂成两种说法。
 func modelErrorParts(err error) (int, api.ErrorCode, string) {
+	// 鉴权拒绝取与适配方法同一份词；其余分支才是模型导入链路自己的错。
+	if status, code, message, ok := authRejection(err, "没有模型导入权限"); ok {
+		return status, code, message
+	}
 	switch {
-	case errors.Is(err, identity.ErrUnauthorized):
-		return http.StatusUnauthorized, api.Unauthorized, "请先登录"
-	case errors.Is(err, errForbidden):
-		return http.StatusForbidden, api.Forbidden, "没有模型导入权限"
 	case errors.Is(err, errCatalogItemMissing):
 		return http.StatusNotFound, api.NotFound, "目录里没有这条上游条目，先刷新目录"
 	case errors.Is(err, errCatalogItemClaimed):

@@ -7,7 +7,6 @@ import (
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/demo"
-	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -74,11 +73,12 @@ func (h *Handler) RemoveDemoChannel(w http.ResponseWriter, r *http.Request, slug
 // writeChannelError 把领域错误翻成状态码。409 的三种情况都给不同的原话：
 // 「还没对外过」「内容没通过审核」「这是最后一个渠道」——同一个码，三种下一步。
 func writeChannelError(w http.ResponseWriter, r *http.Request, err error) {
+	// 渠道上架 / 撤下用 demo.publish 同一道门，鉴权拒绝的映射也取同一份词。
+	if status, code, message, ok := authRejection(err, "没有发布权限"); ok {
+		writeError(w, status, code, message)
+		return
+	}
 	switch {
-	case errors.Is(err, identity.ErrUnauthorized):
-		writeError(w, http.StatusUnauthorized, api.Unauthorized, "请先登录")
-	case errors.Is(err, errForbidden):
-		writeError(w, http.StatusForbidden, api.Forbidden, "没有发布权限")
 	case errors.Is(err, errNotWired):
 		writeError(w, http.StatusServiceUnavailable, api.Unavailable, "服务暂时不可用")
 	case errors.Is(err, demo.ErrInvalidInput),

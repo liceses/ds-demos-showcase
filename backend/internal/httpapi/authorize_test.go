@@ -162,6 +162,17 @@ func TestRequireActorNotWired(t *testing.T) {
 		t.Fatalf("未接线的响应体变了：\n got %q\nwant %q", got, want)
 	}
 
+	// 身份域自己的 /me 未接线时说的是「服务暂时不可用」，与数据端点那句不同——
+	// 这是改造前就存在的两句话，迁移不顺手改字。
+	meRec := httptest.NewRecorder()
+	h.GetMe(meRec, actorRequest("sid"))
+	if meRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("当前账号未接线应 503，实际 %d（body=%s）", meRec.Code, meRec.Body.String())
+	}
+	if got, want := meRec.Body.String(), "{\"code\":\"unavailable\",\"message\":\"服务暂时不可用\"}\n"; got != want {
+		t.Fatalf("当前账号未接线的响应体变了：\n got %q\nwant %q", got, want)
+	}
+
 	for name, call := range map[string]func(w http.ResponseWriter, r *http.Request){
 		"本人资料": func(w http.ResponseWriter, r *http.Request) { h.GetMyProfile(w, r) },
 		"浏览历史": func(w http.ResponseWriter, r *http.Request) { h.ListMyHistory(w, r, api.ListMyHistoryParams{}) },
@@ -177,6 +188,37 @@ func TestRequireActorNotWired(t *testing.T) {
 		}
 		if got, want := rec.Body.String(), "{\"code\":\"unavailable\",\"message\":\"核心资料暂不可访问\"}\n"; got != want {
 			t.Fatalf("%s 未接线的响应体变了：\n got %q\nwant %q", name, got, want)
+		}
+	}
+}
+
+// 所有「只要登录」的端点共用同一个 401：没带会话时逐字相同。这条也钉住 /me/demos
+// 的文案——它以前走身份域的错误映射，说的是登录表单那句「邮箱或密码不对」；
+// 现在与其他会话端点一样是「请先登录」（会话没了该去登录，不是密码错了）。
+func TestSessionEndpointsShareUnauthorized(t *testing.T) {
+	h := wiredHandler(stubSessions{accounts: map[string]identity.Account{}}, stubPermissions{})
+	want := "{\"code\":\"unauthorized\",\"message\":\"请先登录\"}\n"
+
+	calls := map[string]func(w http.ResponseWriter, r *http.Request){
+		"当前账号": func(w http.ResponseWriter, r *http.Request) { h.GetMe(w, r) },
+		"本人资料": func(w http.ResponseWriter, r *http.Request) { h.GetMyProfile(w, r) },
+		"浏览历史": func(w http.ResponseWriter, r *http.Request) { h.ListMyHistory(w, r, api.ListMyHistoryParams{}) },
+		"收藏夹":  func(w http.ResponseWriter, r *http.Request) { h.ListMyCollections(w, r) },
+		"通知": func(w http.ResponseWriter, r *http.Request) {
+			h.ListMyNotifications(w, r, api.ListMyNotificationsParams{})
+		},
+		"偏好列表": func(w http.ResponseWriter, r *http.Request) { h.ListMyPreferences(w, r) },
+		"改偏好":  func(w http.ResponseWriter, r *http.Request) { h.UpdateMyPreference(w, r) },
+		"我的作品": func(w http.ResponseWriter, r *http.Request) { h.ListMyDemos(w, r, api.ListMyDemosParams{}) },
+	}
+	for name, call := range calls {
+		rec := httptest.NewRecorder()
+		call(rec, actorRequest(""))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("%s 未登录应 401，实际 %d（body=%s）", name, rec.Code, rec.Body.String())
+		}
+		if got := rec.Body.String(); got != want {
+			t.Fatalf("%s 的 401 与其他会话端点不一致：\n got %q\nwant %q", name, got, want)
 		}
 	}
 }

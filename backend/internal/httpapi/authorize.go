@@ -14,7 +14,7 @@ import (
 // 而误以为是两条不同的故障。
 var errAuthNotWired = errors.New("database not configured")
 
-// requireActor 是「只要登录」的端点的入口：接线检查 → 读会话 cookie → Authorizer →
+// requireActor 是「只要登录」的数据端点的入口：接线检查 → 读会话 cookie → Authorizer →
 // 错误映射。失败时已经写好响应，调用点直接 return，不再各自判空、各自 if。
 //
 // 这一层只做「HTTP ↔ 领域」的翻译：谁算登录、封禁与暂停怎么处理属于身份域的
@@ -24,6 +24,23 @@ func (h *Handler) requireActor(ctx context.Context, w http.ResponseWriter, r *ht
 		unavailable(w, errAuthNotWired)
 		return identity.Actor{}, false
 	}
+	return h.sessionActor(ctx, w, r)
+}
+
+// requireActorIdentity 给身份域自己的会话端点（GET /me）用。判定与 requireActor 完全
+// 相同，唯一的差别是「未接线」那句 503：/me 改造前回「服务暂时不可用」，数据端点回
+// 「核心资料暂不可访问」。两句话都是既有事实，迁移不顺手改读者看到的字。
+func (h *Handler) requireActorIdentity(ctx context.Context, w http.ResponseWriter, r *http.Request) (identity.Actor, bool) {
+	if h.authorizer == nil {
+		writeError(w, http.StatusServiceUnavailable, api.Unavailable, "服务暂时不可用")
+		return identity.Actor{}, false
+	}
+	return h.sessionActor(ctx, w, r)
+}
+
+// sessionActor 是几条「只要登录」入口共用的中间段：读 cookie → Authorizer → 映射。
+// 顺序固定在这里；各入口只在「接线检查说哪句话」上有差别。
+func (h *Handler) sessionActor(ctx context.Context, w http.ResponseWriter, r *http.Request) (identity.Actor, bool) {
 	actor, err := h.authorizer.Require(ctx, readSessionCookie(r))
 	if err != nil {
 		// Require 不产生 ErrForbidden（那是权限入口的事），所以这里没有 403 文案要传；

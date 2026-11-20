@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 
@@ -18,10 +17,8 @@ import (
 // 公开列表只含已上架作品，审核队列只列 pending 且仅审核员可见。
 // 少一个这样的出口，作者被驳回一次就只能靠记住 URL 回来。
 func (h *Handler) ListMyDemos(w http.ResponseWriter, r *http.Request, params api.ListMyDemosParams) {
-	if h.queries == nil || h.identity == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
+	// 分页校验仍在会话门之前：分页参数非法一律 400，与「有没有登录」无关——
+	// 这是改造前的顺序，迁移不改它。
 	page, pageSize, ok := paginate(w, params.Page, params.PageSize)
 	if !ok {
 		return
@@ -29,9 +26,8 @@ func (h *Handler) ListMyDemos(w http.ResponseWriter, r *http.Request, params api
 
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		h.writeIdentityError(w, err)
+	actor, ok := h.requireActor(ctx, w, r)
+	if !ok {
 		return
 	}
 
@@ -50,7 +46,7 @@ func (h *Handler) ListMyDemos(w http.ResponseWriter, r *http.Request, params api
 	deleted := optionalBool(params.Deleted)
 
 	total, err := h.queries.CountMyDemos(ctx, store.CountMyDemosParams{
-		AuthorID:   account.UserID,
+		AuthorID:   actor.UserID,
 		Lifecycle:  lifecycle,
 		Moderation: moderation,
 		Deleted:    deleted,
@@ -60,7 +56,7 @@ func (h *Handler) ListMyDemos(w http.ResponseWriter, r *http.Request, params api
 		return
 	}
 	rows, err := h.queries.ListMyDemos(ctx, store.ListMyDemosParams{
-		AuthorID:   account.UserID,
+		AuthorID:   actor.UserID,
 		Lifecycle:  lifecycle,
 		Moderation: moderation,
 		Deleted:    deleted,

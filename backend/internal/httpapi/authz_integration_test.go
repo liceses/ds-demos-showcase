@@ -8,6 +8,7 @@ import (
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/demo"
+	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/model"
 )
 
@@ -80,6 +81,13 @@ func TestIntegrationPermissionKeysMatchSeed(t *testing.T) {
 		{"demo.PermPublish", demo.PermPublish},
 		{"demo.PermFeatured", demo.PermFeatured},
 		{"model.PermImport", model.PermImport},
+		// 治理端六个键：账号读 / 改角色 / 改状态 / 审计读 / 站点参数写 / 分类词表改。
+		{"identity.PermUserRead", identity.PermUserRead},
+		{"identity.PermUserRole", identity.PermUserRole},
+		{"identity.PermUserStatus", identity.PermUserStatus},
+		{"identity.PermAuditRead", identity.PermAuditRead},
+		{"identity.PermSettingWrite", identity.PermSettingWrite},
+		{"identity.PermClassificationEdit", identity.PermClassificationEdit},
 	} {
 		var exists bool
 		if err := pool.QueryRow(ctx,

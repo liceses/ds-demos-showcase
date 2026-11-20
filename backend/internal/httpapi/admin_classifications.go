@@ -28,11 +28,6 @@ const (
 )
 
 func (h *Handler) ListAdminClassifications(w http.ResponseWriter, r *http.Request, params api.ListAdminClassificationsParams) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
@@ -93,15 +88,10 @@ func (h *Handler) ListAdminClassifications(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *Handler) UpdateAdminClassification(w http.ResponseWriter, r *http.Request, id int64) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, ok := h.requireClassificationEdit(ctx, w, r)
+	actor, ok := h.requireClassificationEdit(ctx, w, r)
 	if !ok {
 		return
 	}
@@ -160,8 +150,8 @@ func (h *Handler) UpdateAdminClassification(w http.ResponseWriter, r *http.Reque
 	beforeJSON, _ := json.Marshal(map[string]any{"label": current.Label, "description": current.Description, "sort": current.Sort})
 	afterJSON, _ := json.Marshal(map[string]any{"label": label, "description": description, "sort": sort})
 	if err := h.queries.InsertAuditLog(ctx, store.InsertAuditLogParams{
-		ActorID:    pgtype.Int8{Int64: account.ID, Valid: true},
-		ActorRole:  account.Role,
+		ActorID:    pgtype.Int8{Int64: actor.AccountID, Valid: true},
+		ActorRole:  actor.Role,
 		Action:     "update",
 		EntityType: "classification",
 		EntityID:   current.ID,
@@ -199,27 +189,9 @@ func validClassificationDimension(dimension string) bool {
 }
 
 // requireClassificationEdit 校验会话与 classification.edit。失败时已写好响应。
-func (h *Handler) requireClassificationEdit(ctx context.Context, w http.ResponseWriter, r *http.Request) (identity.Account, bool) {
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return account, false
-		}
-		h.writeIdentityError(w, err)
-		return account, false
-	}
-	allowed, err := h.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           account.Sub,
-		PermissionKey: "classification.edit",
-	})
-	if err != nil {
-		unavailable(w, err)
-		return account, false
-	}
-	if !allowed {
-		writeError(w, http.StatusForbidden, api.Forbidden, "没有改分类词表的权限")
-		return account, false
-	}
-	return account, true
+//
+// 接线检查、会话读取、权限查询与 401/403/503 的映射全部走适配层：这里只剩
+// 「用哪个权限键、无权限说什么」两件事。
+func (h *Handler) requireClassificationEdit(ctx context.Context, w http.ResponseWriter, r *http.Request) (identity.Actor, bool) {
+	return h.requireActorPermission(ctx, w, r, identity.PermClassificationEdit, "没有改分类词表的权限")
 }

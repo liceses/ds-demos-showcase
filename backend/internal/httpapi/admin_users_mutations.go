@@ -30,33 +30,11 @@ import (
 // Cookie 要等过期才失效。封禁不生效到画面上，等于没封。
 
 func (h *Handler) SetAdminUserRole(w http.ResponseWriter, r *http.Request, sub string) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
-		return
-	}
-	allowed, err := h.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           account.Sub,
-		PermissionKey: "user.role",
-	})
-	if err != nil {
-		unavailable(w, err)
-		return
-	}
-	if !allowed {
-		writeError(w, http.StatusForbidden, api.Forbidden, "没有改角色的权限")
+	actor, ok := h.requireActorPermission(ctx, w, r, identity.PermUserRole, "没有改角色的权限")
+	if !ok {
 		return
 	}
 
@@ -85,7 +63,7 @@ func (h *Handler) SetAdminUserRole(w http.ResponseWriter, r *http.Request, sub s
 		unavailable(w, err)
 		return
 	}
-	if target.Sub == account.Sub {
+	if target.Sub == actor.Sub {
 		writeError(w, http.StatusConflict, api.Conflict, "不能改自己的角色")
 		return
 	}
@@ -105,7 +83,7 @@ func (h *Handler) SetAdminUserRole(w http.ResponseWriter, r *http.Request, sub s
 		unavailable(w, err)
 		return
 	}
-	if problem := h.writeAccountAudit(ctx, account, target.ID, "role_set",
+	if problem := h.writeAccountAudit(ctx, actor, target.ID, "role_set",
 		map[string]string{"role": target.Role}, map[string]string{"role": body.Role}, ""); problem != "" {
 		writeError(w, http.StatusServiceUnavailable, api.Unavailable, problem)
 		return
@@ -120,33 +98,11 @@ func (h *Handler) SetAdminUserRole(w http.ResponseWriter, r *http.Request, sub s
 }
 
 func (h *Handler) SetAdminUserStatus(w http.ResponseWriter, r *http.Request, sub string) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
-		return
-	}
-	allowed, err := h.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           account.Sub,
-		PermissionKey: "user.status",
-	})
-	if err != nil {
-		unavailable(w, err)
-		return
-	}
-	if !allowed {
-		writeError(w, http.StatusForbidden, api.Forbidden, "没有改账号状态的权限")
+	actor, ok := h.requireActorPermission(ctx, w, r, identity.PermUserStatus, "没有改账号状态的权限")
+	if !ok {
 		return
 	}
 
@@ -172,7 +128,7 @@ func (h *Handler) SetAdminUserStatus(w http.ResponseWriter, r *http.Request, sub
 		unavailable(w, err)
 		return
 	}
-	if target.Sub == account.Sub {
+	if target.Sub == actor.Sub {
 		writeError(w, http.StatusConflict, api.Conflict, "不能改自己的状态")
 		return
 	}
@@ -220,7 +176,7 @@ func (h *Handler) SetAdminUserStatus(w http.ResponseWriter, r *http.Request, sub
 			return
 		}
 	}
-	if problem := h.writeAccountAudit(ctx, account, target.ID, "status_set",
+	if problem := h.writeAccountAudit(ctx, actor, target.ID, "status_set",
 		map[string]string{"status": target.Status}, map[string]string{"status": body.Status}, ""); problem != "" {
 		writeError(w, http.StatusServiceUnavailable, api.Unavailable, problem)
 		return
@@ -238,7 +194,7 @@ func (h *Handler) SetAdminUserStatus(w http.ResponseWriter, r *http.Request, sub
 //
 // 审计失败时动作**不回滚**：账号已经改了，审计是事后证据；把已生效的动作报成失败，
 // 会让操作员重做一次。这里的取舍是「宁可缺一条审计，也不要重复执行」。
-func (h *Handler) writeAccountAudit(ctx context.Context, actor identity.Account, entityID int64, action string, before, after any, reason string) string {
+func (h *Handler) writeAccountAudit(ctx context.Context, actor identity.Actor, entityID int64, action string, before, after any, reason string) string {
 	beforeJSON, err := json.Marshal(before)
 	if err != nil {
 		return "审计写入失败"
@@ -249,7 +205,7 @@ func (h *Handler) writeAccountAudit(ctx context.Context, actor identity.Account,
 	}
 	if err := h.queries.InsertAuditLog(ctx, store.InsertAuditLogParams{
 		EntityType: "account",
-		ActorID:    pgtype.Int8{Int64: actor.ID, Valid: true},
+		ActorID:    pgtype.Int8{Int64: actor.AccountID, Valid: true},
 		ActorRole:  actor.Role,
 		Action:     action,
 		EntityID:   entityID,

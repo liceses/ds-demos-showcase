@@ -125,7 +125,7 @@ func (h *Handler) CreateAnnouncement(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSettingWrite(ctx, w, r)
+	actor, ok := h.requireSettingWrite(ctx, w, r)
 	if !ok {
 		return
 	}
@@ -150,7 +150,7 @@ func (h *Handler) CreateAnnouncement(w http.ResponseWriter, r *http.Request) {
 	created, err := h.queries.CreateAnnouncement(ctx, store.CreateAnnouncementParams{
 		Title:     title,
 		Body:      announcementBody,
-		CreatedBy: pgtype.Int8{Int64: account.ID, Valid: true},
+		CreatedBy: pgtype.Int8{Int64: actor.AccountID, Valid: true},
 	})
 	if err != nil {
 		unavailable(w, err)

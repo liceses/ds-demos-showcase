@@ -28,11 +28,6 @@ import (
 // 注册表（setting_keys）是默认值的唯一出处；没有值行时返回它。代码里再写一份默认值，
 // 改注册表时就会有一半读法停在旧默认上。
 func (h *Handler) ListSiteSettings(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
@@ -60,15 +55,10 @@ func (h *Handler) ListSiteSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) UpdateSiteSetting(w http.ResponseWriter, r *http.Request, key string) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, ok := h.requireSettingWrite(ctx, w, r)
+	actor, ok := h.requireSettingWrite(ctx, w, r)
 	if !ok {
 		return
 	}
@@ -113,7 +103,7 @@ func (h *Handler) UpdateSiteSetting(w http.ResponseWriter, r *http.Request, key 
 		Key:       setting.Key,
 		ValueType: setting.ValueType,
 		Value:     payload,
-		UpdatedBy: pgtype.Int8{Int64: account.ID, Valid: true},
+		UpdatedBy: pgtype.Int8{Int64: actor.AccountID, Valid: true},
 	})
 	if err != nil {
 		unavailable(w, err)
@@ -126,8 +116,8 @@ func (h *Handler) UpdateSiteSetting(w http.ResponseWriter, r *http.Request, key 
 		beforeJSON, _ = json.Marshal(before)
 	}
 	if err := h.queries.InsertAuditLog(ctx, store.InsertAuditLogParams{
-		ActorID:    pgtype.Int8{Int64: account.ID, Valid: true},
-		ActorRole:  account.Role,
+		ActorID:    pgtype.Int8{Int64: actor.AccountID, Valid: true},
+		ActorRole:  actor.Role,
 		Action:     "update",
 		EntityType: "setting",
 		EntityID:   saved.ID,
@@ -150,29 +140,12 @@ func (h *Handler) UpdateSiteSetting(w http.ResponseWriter, r *http.Request, key 
 }
 
 // requireSettingWrite 校验会话与 setting.write。失败时已写好响应。
-func (h *Handler) requireSettingWrite(ctx context.Context, w http.ResponseWriter, r *http.Request) (identity.Account, bool) {
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return account, false
-		}
-		h.writeIdentityError(w, err)
-		return account, false
-	}
-	allowed, err := h.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           account.Sub,
-		PermissionKey: "setting.write",
-	})
-	if err != nil {
-		unavailable(w, err)
-		return account, false
-	}
-	if !allowed {
-		writeError(w, http.StatusForbidden, api.Forbidden, "没有改站点参数的权限")
-		return account, false
-	}
-	return account, true
+//
+// 接线检查、会话读取、权限查询与 401/403/503 的映射全部走适配层：这里只剩
+// 「用哪个权限键、无权限说什么」两件事。公告端（announcements.go）共用这道门——
+// 站点公告是同一个运营动作，权限键与 403 文案都跟站点参数一致。
+func (h *Handler) requireSettingWrite(ctx context.Context, w http.ResponseWriter, r *http.Request) (identity.Actor, bool) {
+	return h.requireActorPermission(ctx, w, r, identity.PermSettingWrite, "没有改站点参数的权限")
 }
 
 // validateSettingValue 把请求里的 JSON 值收窄到注册表声明的类型。

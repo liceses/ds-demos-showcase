@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 
@@ -43,34 +42,10 @@ func adminUserOf(sub, username, displayName string, email pgtype.Text, role, sta
 //
 // 与作品搜索同一套 likeEscaper：搜 % 想找的是带百分号的人，不是全部账号。
 func (h *Handler) ListAdminUsers(w http.ResponseWriter, r *http.Request, params api.ListAdminUsersParams) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
-		return
-	}
-
-	allowed, err := h.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           account.Sub,
-		PermissionKey: "user.read",
-	})
-	if err != nil {
-		unavailable(w, err)
-		return
-	}
-	if !allowed {
-		writeError(w, http.StatusForbidden, api.Forbidden, "没有查看账号的权限")
+	if _, ok := h.requireActorPermission(ctx, w, r, identity.PermUserRead, "没有查看账号的权限"); !ok {
 		return
 	}
 

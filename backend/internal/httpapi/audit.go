@@ -23,33 +23,10 @@ import (
 const maxAuditFilterLen = 64
 
 func (h *Handler) ListAuditLog(w http.ResponseWriter, r *http.Request, params api.ListAuditLogParams) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
-		return
-	}
-	allowed, err := h.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           account.Sub,
-		PermissionKey: "audit.read",
-	})
-	if err != nil {
-		unavailable(w, err)
-		return
-	}
-	if !allowed {
-		writeError(w, http.StatusForbidden, api.Forbidden, "没有读审计的权限")
+	if _, ok := h.requireActorPermission(ctx, w, r, identity.PermAuditRead, "没有读审计的权限"); !ok {
 		return
 	}
 
@@ -99,33 +76,10 @@ func (h *Handler) ListAuditLog(w http.ResponseWriter, r *http.Request, params ap
 }
 
 func (h *Handler) GetAuditLog(w http.ResponseWriter, r *http.Request, id int64) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
-		return
-	}
-	allowed, err := h.queries.HasPermission(ctx, store.HasPermissionParams{
-		Sub:           account.Sub,
-		PermissionKey: "audit.read",
-	})
-	if err != nil {
-		unavailable(w, err)
-		return
-	}
-	if !allowed {
-		writeError(w, http.StatusForbidden, api.Forbidden, "没有读审计的权限")
+	if _, ok := h.requireActorPermission(ctx, w, r, identity.PermAuditRead, "没有读审计的权限"); !ok {
 		return
 	}
 

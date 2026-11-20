@@ -13,13 +13,16 @@ import (
 
 // 治理端的权限门在传输层的三句话：无权限 403、封禁 403、未接线 503。
 //
-// 这三句话是**接口**：前端按状态码分流，读者按文案判断下一步。八处门从「各自读会话 +
+// 这三句话是**接口**：前端按状态码分流，读者按文案判断下一步。九处门从「各自读会话 +
 // 各自查权限」搬到 Authorizer 之后，状态码与中文都必须逐字不变——所以这里用假会话与
 // 假权限表把它们按住，不连库，也不需要一条真账号。
 //
-// 十个入口对应八处门：分类词表与站点参数各一道门管两个端点，审计一道门管两个端点。
-// 收件箱是唯一「任意一项即可」的门，它的权限集合由调用点表达（demo.review /
+// 十三个入口对应九处门：分类词表、站点参数、审计各一道门管两个端点，站点公告一道门
+// 管三个端点。收件箱是唯一「任意一项即可」的门，它的权限集合由调用点表达（demo.review /
 // report.handle / setting.write），无权限时说的是「没有管理权限」。
+//
+// 公告端与站点参数共用 setting.write 这一道门，也就共用那句「没有改站点参数的权限」——
+// 对公告读起来别扭，但两者是同一个运营动作；这里逐字按住，免得哪天有人「顺手改顺口」。
 func TestGovernancePermissionGates(t *testing.T) {
 	// 无权限：调用点传进来的那句中文，一个字都不能变。
 	t.Run("无权限用调用点的中文", func(t *testing.T) {
@@ -54,8 +57,8 @@ func TestGovernancePermissionGates(t *testing.T) {
 		}
 	})
 
-	// 查权限失败不是判定，是故障：503。八处门走身份域错误映射那句「服务暂时不可用」，
-	// 收件箱也是同一句。改造前八处用 unavailable 说的是「核心资料暂不可访问」——
+	// 查权限失败不是判定，是故障：503。九处门走身份域错误映射那句「服务暂时不可用」，
+	// 收件箱也是同一句。改造前其中八处用 unavailable 说的是「核心资料暂不可访问」——
 	// 两句话都是 503、都是故障提示，这里钉住现在说的是哪一句，免得下一次改动悄悄换词。
 	t.Run("查权限失败是故障不是拒绝", func(t *testing.T) {
 		active := identity.Account{ID: 7, UserID: 11, Sub: "sub-7", Role: "admin", Status: "active"}
@@ -101,6 +104,15 @@ func governanceEntryPoints() []governanceEntryPoint {
 		}},
 		{"改站点参数", "没有改站点参数的权限", func(h *Handler, w http.ResponseWriter, r *http.Request) {
 			h.UpdateSiteSetting(w, r, "notify.retention_days")
+		}},
+		{"公告列表", "没有改站点参数的权限", func(h *Handler, w http.ResponseWriter, r *http.Request) {
+			h.ListAdminAnnouncements(w, r, api.ListAdminAnnouncementsParams{})
+		}},
+		{"发公告", "没有改站点参数的权限", func(h *Handler, w http.ResponseWriter, r *http.Request) {
+			h.CreateAnnouncement(w, r)
+		}},
+		{"改公告", "没有改站点参数的权限", func(h *Handler, w http.ResponseWriter, r *http.Request) {
+			h.UpdateAnnouncement(w, r, 1)
 		}},
 		{"账号列表", "没有查看账号的权限", func(h *Handler, w http.ResponseWriter, r *http.Request) {
 			h.ListAdminUsers(w, r, api.ListAdminUsersParams{})

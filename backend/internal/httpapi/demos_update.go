@@ -17,15 +17,15 @@ import (
 // 与投稿共用同一套 multipart 手写解析（oapi-codegen 不为 multipart 生成绑定器），
 // 差别只有一处：`package` 是**可选**的，不传表示只改标题与简介。
 func (h *Handler) UpdateDemo(w http.ResponseWriter, r *http.Request, slug string) {
-	if h.demos == nil || h.identity == nil {
+	if h.demos == nil {
 		writeError(w, http.StatusServiceUnavailable, api.Unavailable, "服务暂时不可用")
 		return
 	}
 
 	// 先认人再读请求体：未登录的请求不该先吃掉 200 MiB 带宽。
-	account, err := h.identity.Me(r.Context(), readSessionCookie(r))
-	if err != nil {
-		h.writeIdentityError(w, err)
+	// 会话口径（未登录 / 封禁 / 未接线）由适配层与 Authorizer 统一，这里只取 users.id。
+	actor, ok := h.requireActor(r.Context(), w, r)
+	if !ok {
 		return
 	}
 
@@ -51,7 +51,7 @@ func (h *Handler) UpdateDemo(w http.ResponseWriter, r *http.Request, slug string
 
 	in := demo.UpdateInput{
 		ExternalURL: strings.TrimSpace(r.FormValue("externalUrl")),
-		AuthorID:    account.UserID,
+		AuthorID:    actor.UserID,
 		Slug:        slug,
 		Title:       strings.TrimSpace(r.FormValue("title")),
 		Description: strings.TrimSpace(r.FormValue("description")),

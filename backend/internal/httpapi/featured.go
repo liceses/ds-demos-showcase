@@ -29,7 +29,7 @@ import (
 func (h *Handler) ListFeatured(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	if _, ok := h.requireFeatured(ctx, w, r); !ok {
+	if _, ok := h.requireDemoActor(ctx, w, r, demo.PermFeatured, "没有精选的权限"); !ok {
 		return
 	}
 	rows, err := h.queries.ListFeaturedDemos(ctx)
@@ -53,7 +53,7 @@ func (h *Handler) ListFeatured(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) SetDemoFeatured(w http.ResponseWriter, r *http.Request, slug string) {
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	actor, ok := h.requireFeatured(ctx, w, r)
+	actor, ok := h.requireDemoActor(ctx, w, r, demo.PermFeatured, "没有精选的权限")
 	if !ok {
 		return
 	}
@@ -155,14 +155,6 @@ func (h *Handler) SetDemoFeatured(w http.ResponseWriter, r *http.Request, slug s
 		item.CuratedBy = nil
 	}
 	writeJSON(w, http.StatusOK, item)
-}
-
-// requireFeatured 校验会话与 demo.featured。失败时已写好响应。
-//
-// 接线检查、会话读取、权限查询与 401/403/503 的映射全部走适配层：这里只剩
-// 「用哪个权限键、无权限说什么」两件事。
-func (h *Handler) requireFeatured(ctx context.Context, w http.ResponseWriter, r *http.Request) (demo.Actor, bool) {
-	return h.requireDemoActor(ctx, w, r, demo.PermFeatured, "没有精选的权限")
 }
 
 func intOrNil(value pgtype.Int4) *int {

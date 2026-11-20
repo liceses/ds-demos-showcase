@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
+	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
 
@@ -74,13 +75,9 @@ func (h *Handler) ListAnnouncements(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) ListAdminAnnouncements(w http.ResponseWriter, r *http.Request, params api.ListAdminAnnouncementsParams) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	if _, ok := h.requireSettingWrite(ctx, w, r); !ok {
+	if _, ok := h.requireActorPermission(ctx, w, r, identity.PermSettingWrite, forbiddenSettingWrite); !ok {
 		return
 	}
 	status := ""
@@ -119,13 +116,9 @@ func (h *Handler) ListAdminAnnouncements(w http.ResponseWriter, r *http.Request,
 }
 
 func (h *Handler) CreateAnnouncement(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	actor, ok := h.requireSettingWrite(ctx, w, r)
+	actor, ok := h.requireActorPermission(ctx, w, r, identity.PermSettingWrite, forbiddenSettingWrite)
 	if !ok {
 		return
 	}
@@ -165,13 +158,9 @@ func (h *Handler) CreateAnnouncement(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) UpdateAnnouncement(w http.ResponseWriter, r *http.Request, id int64) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	if _, ok := h.requireSettingWrite(ctx, w, r); !ok {
+	if _, ok := h.requireActorPermission(ctx, w, r, identity.PermSettingWrite, forbiddenSettingWrite); !ok {
 		return
 	}
 	var body api.AnnouncementUpdateRequest

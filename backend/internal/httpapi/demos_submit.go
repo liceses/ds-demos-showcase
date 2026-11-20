@@ -32,13 +32,9 @@ func (h *Handler) SubmitDemo(w http.ResponseWriter, r *http.Request, params api.
 	}
 
 	// 1) 先认人。**在读请求体之前**做鉴权：未登录的请求不该先吃掉 200 MiB 带宽。
-	if h.identity == nil {
-		writeError(w, http.StatusServiceUnavailable, api.Unavailable, "服务暂时不可用")
-		return
-	}
-	account, err := h.identity.Me(r.Context(), readSessionCookie(r))
-	if err != nil {
-		h.writeIdentityError(w, err)
+	// 会话口径（未登录 / 封禁 / 未接线）由适配层与 Authorizer 统一，这里只取 users.id。
+	actor, ok := h.requireActor(r.Context(), w, r)
+	if !ok {
 		return
 	}
 
@@ -138,7 +134,7 @@ func (h *Handler) SubmitDemo(w http.ResponseWriter, r *http.Request, params api.
 	}
 
 	res, err := h.demos.Submit(ctx, demo.SubmitInput{
-		AuthorID:            account.UserID,
+		AuthorID:            actor.UserID,
 		Title:               title,
 		Description:         description,
 		DemoType:            demoType,

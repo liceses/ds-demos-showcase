@@ -65,16 +65,8 @@ func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
 }
 
 // writeIdentityError 把领域错误映射成状态码。**401 不区分原因**：区分了等于
-// 给攻击者一个免费的会话探测器。
-// writeSessionRequired 是「会话端点」的 401 文案。
-//
-// 同一个 401 码，两种读者：登录表单里的「邮箱或密码不对」说的是「你填的那个不成立」；
-// 而 `/me`、`/me/profile` 这类端点的读者是「会话没了」，他要的是「去登录」。
-// 文案混用会让刚登录过的人对着「密码不对」去重试密码。
-func writeSessionRequired(w http.ResponseWriter) {
-	writeError(w, http.StatusUnauthorized, api.Unauthorized, "请先登录")
-}
-
+// 给攻击者一个免费的会话探测器。会话端点自己的 401（「请先登录」）不走这里，
+// 见 authorize.go 的 sessionRequiredMessage。
 func (h *Handler) writeIdentityError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, identity.ErrInvalidInput):

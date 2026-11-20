@@ -26,6 +26,13 @@ var errNotWired = errors.New("httpapi: 依赖未接线")
 //
 // 这一层只做「HTTP ↔ 领域」的翻译：谁算登录、封禁与暂停怎么处理属于身份域的
 // Authorizer，cookie 怎么读属于传输层。业务判定不再出现在 handler 的 if 里。
+//
+// 接线检查那句 503 是「核心资料暂不可访问」，只在 authorizer 未接线时从这里发出。
+// 生产装配（cmd/api）里身份域与库由同一个 HasDatabase 分支一起接、一起不接，所以
+// 「identity 未接线但 queries 已接」这个组合只有单测构造得出来：缺库运行（两者都
+// nil）时，demos_submit 这类端点自己的依赖判空先回「服务暂时不可用」，轮不到这里；
+// 而 /me/profile、收藏夹这类端点没有那层判空，仍落到这里回改造前的原话。两句话都是
+// 既有事实，迁移不顺手改读者看到的字。
 func (h *Handler) requireActor(ctx context.Context, w http.ResponseWriter, r *http.Request) (identity.Actor, bool) {
 	if h.authorizer == nil {
 		unavailable(w, errAuthNotWired)
@@ -75,6 +82,13 @@ func (h *Handler) requireActorPermission(ctx context.Context, w http.ResponseWri
 	return actor, true
 }
 
+// sessionRequiredMessage 是「会话端点」的 401 文案。
+//
+// 同一个 401 码，两种读者：登录表单里的「邮箱或密码不对」说的是「你填的那个不成立」；
+// 而 /me、/me/profile 这类受保护端点的读者是「会话没了」，他要的是「去登录」。
+// 文案混用会让刚登录过的人对着「密码不对」去重试密码。
+const sessionRequiredMessage = "请先登录"
+
 // authRejection 把 Authorizer 的拒绝摊成「状态码 + 错误码 + 中文」：
 //   - 未登录 → 401「请先登录」。**不区分原因**：区分了等于给攻击者一个免费的会话探测器；
 //   - 封禁 → 403，文案取身份域既有的「账号已被封禁」，与 /me 同一句话；
@@ -90,7 +104,7 @@ func (h *Handler) requireActorPermission(ctx context.Context, w http.ResponseWri
 func authRejection(err error, forbidden string) (status int, code api.ErrorCode, message string, ok bool) {
 	switch {
 	case errors.Is(err, identity.ErrUnauthorized):
-		return http.StatusUnauthorized, api.Unauthorized, "请先登录", true
+		return http.StatusUnauthorized, api.Unauthorized, sessionRequiredMessage, true
 	case errors.Is(err, identity.ErrAccountBanned):
 		return http.StatusForbidden, api.Forbidden, messageOf(err), true
 	case errors.Is(err, identity.ErrForbidden):

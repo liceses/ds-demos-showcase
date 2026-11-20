@@ -74,7 +74,7 @@ func (h *Handler) RemoveDemoChannel(w http.ResponseWriter, r *http.Request, slug
 // 「还没对外过」「内容没通过审核」「这是最后一个渠道」——同一个码，三种下一步。
 func writeChannelError(w http.ResponseWriter, r *http.Request, err error) {
 	// 渠道上架 / 撤下用 demo.publish 同一道门，鉴权拒绝的映射也取同一份词。
-	if status, code, message, ok := authRejection(err, "没有发布权限"); ok {
+	if status, code, message, ok := authRejection(err, forbiddenPublish); ok {
 		writeError(w, status, code, message)
 		return
 	}

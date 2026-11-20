@@ -1,9 +1,6 @@
 package identity
 
-import (
-	"context"
-	"fmt"
-)
+import "context"
 
 // Actor 是「已授权的调用者」。它是 handler 需要的最小集合，不是完整的 Account：
 // 邮箱、展示名、等级与鉴权无关，多带一个字段就多一处「handler 顺手读了它」。
@@ -117,10 +114,13 @@ func (a *Authorizer) RequirePermission(ctx context.Context, sessionID, permissio
 //
 // 没权限回 (false, nil)——「不允许」是一个正常的答案，不是错误。只有查询本身失败
 // 才算错误，并且必须交回去：折成 false 就是把一次故障伪装成「没权限」。
+//
+// 错误不在这里再包一层：PermissionChecker 的实现已经带上了自己的上下文
+// （生产端是「identity: 查权限失败: …」），叠加只会让日志里出现同一件事的两遍。
 func (a *Authorizer) Check(ctx context.Context, sub, permissionKey string) (bool, error) {
 	ok, err := a.permissions.HasPermission(ctx, sub, permissionKey)
 	if err != nil {
-		return false, fmt.Errorf("identity: permission check: %w", err)
+		return false, err
 	}
 	return ok, nil
 }

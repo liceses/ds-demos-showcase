@@ -22,6 +22,12 @@ import (
 // 请求本身是合法的，是**作品当前不在这条路上**：没审过、已经发布过、已被移除。
 // 400 会让调用方去翻自己的请求体，而真正该做的事是刷新一下看当前状态。
 
+// forbiddenPublish 是 demo.publish 那道门在无权限时的中文。
+//
+// 发布、渠道上架 / 撤下与渠道列表共用同一个权限键（见 channels.go 顶部），也就
+// 共用同一句话。只留这一个常量，免得改一处漏一处。
+const forbiddenPublish = "没有发布权限"
+
 // publisher 是发布链路上唯一的鉴权点：一次会话确认 + 一个权限键。判定与
 // 未登录 / 封禁 / 无权限 / 未接线四类结果见 demoActorForPermission。
 func (h *Handler) publisher(ctx context.Context, r *http.Request) (demo.Actor, error) {
@@ -32,7 +38,7 @@ func (h *Handler) publisher(ctx context.Context, r *http.Request) (demo.Actor, e
 func (h *Handler) writePublishError(w http.ResponseWriter, err error) {
 	// 鉴权拒绝（未登录 / 封禁 / 无权限）与适配方法取同一份词；未接线不是判定，
 	// 落到下面那句「服务暂时不可用」，与改造前一样。
-	if status, code, message, ok := authRejection(err, "没有发布权限"); ok {
+	if status, code, message, ok := authRejection(err, forbiddenPublish); ok {
 		writeError(w, status, code, message)
 		return
 	}

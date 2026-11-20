@@ -10,6 +10,7 @@ import (
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
+	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
 
 // 适配层的单测：不连库，SessionReader 与 PermissionChecker 都是假实现。
@@ -189,6 +190,32 @@ func TestRequireActorNotWired(t *testing.T) {
 		if got, want := rec.Body.String(), "{\"code\":\"unavailable\",\"message\":\"核心资料暂不可访问\"}\n"; got != want {
 			t.Fatalf("%s 未接线的响应体变了：\n got %q\nwant %q", name, got, want)
 		}
+	}
+}
+
+// 适配层的 503 文案「核心资料暂不可访问」只在 authorizer 未接线时从这里发出。
+// 生产装配（cmd/api）里身份域与库由同一个 HasDatabase 分支一起接、一起不接，所以
+// 「identity 未接线但 queries 已接」这个组合只有单测才造得出来；缺库运行时，
+// demos_submit 这类端点自己的依赖判空先回「服务暂时不可用」，轮不到适配层；
+// 没有那层判空的 /me/profile 等仍回这句，已由 TestRequireActorNotWired 钉住。
+func TestAdapterUnavailableCopy(t *testing.T) {
+	// 单测专属状态：queries 已接，身份域没接，于是 New 不构造 Authorizer。
+	h := New(nil, store.New(nil), nil, nil, nil)
+	rec := httptest.NewRecorder()
+	if _, ok := h.requireActor(context.Background(), rec, actorRequest("sid")); ok {
+		t.Fatal("未接线不该放行")
+	}
+	if got, want := rec.Body.String(), "{\"code\":\"unavailable\",\"message\":\"核心资料暂不可访问\"}\n"; got != want {
+		t.Fatalf("适配层的 503 文案变了：\n got %q\nwant %q", got, want)
+	}
+
+	// 缺库（两者都 nil）时端点自己的依赖判空先开口：投稿回「服务暂时不可用」，
+	// 不是适配层那句。
+	noDB := New(nil, nil, nil, nil, nil)
+	submitRec := httptest.NewRecorder()
+	noDB.SubmitDemo(submitRec, actorRequest("sid"), api.SubmitDemoParams{})
+	if got, want := submitRec.Body.String(), "{\"code\":\"unavailable\",\"message\":\"服务暂时不可用\"}\n"; got != want {
+		t.Fatalf("投稿端点自己的未接线文案变了：\n got %q\nwant %q", got, want)
 	}
 }
 

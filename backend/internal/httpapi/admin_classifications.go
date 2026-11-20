@@ -31,7 +31,7 @@ func (h *Handler) ListAdminClassifications(w http.ResponseWriter, r *http.Reques
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	if _, ok := h.requireClassificationEdit(ctx, w, r); !ok {
+	if _, ok := h.requireActorPermission(ctx, w, r, identity.PermClassificationEdit, "没有改分类词表的权限"); !ok {
 		return
 	}
 
@@ -91,7 +91,7 @@ func (h *Handler) UpdateAdminClassification(w http.ResponseWriter, r *http.Reque
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	actor, ok := h.requireClassificationEdit(ctx, w, r)
+	actor, ok := h.requireActorPermission(ctx, w, r, identity.PermClassificationEdit, "没有改分类词表的权限")
 	if !ok {
 		return
 	}
@@ -186,12 +186,4 @@ func adminClassificationOf(id int64, dimension, slug, label, description string,
 
 func validClassificationDimension(dimension string) bool {
 	return dimension == "genre" || dimension == "technique" || dimension == "subject"
-}
-
-// requireClassificationEdit 校验会话与 classification.edit。失败时已写好响应。
-//
-// 接线检查、会话读取、权限查询与 401/403/503 的映射全部走适配层：这里只剩
-// 「用哪个权限键、无权限说什么」两件事。
-func (h *Handler) requireClassificationEdit(ctx context.Context, w http.ResponseWriter, r *http.Request) (identity.Actor, bool) {
-	return h.requireActorPermission(ctx, w, r, identity.PermClassificationEdit, "没有改分类词表的权限")
 }

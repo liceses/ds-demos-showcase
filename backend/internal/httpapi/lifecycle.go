@@ -102,24 +102,17 @@ func (h *Handler) RestoreDemo(w http.ResponseWriter, r *http.Request, slug strin
 
 // lifecycleInput 认人并组装入参。返回 false 表示已经写过响应。
 //
-// 四个端点共用：认人、服务未接线的判定、Actor 的口径（users.id 供业务、
-// accounts.id 与角色供审计）只写一次。
+// 四个端点共用：服务未接线的判定、认人、Actor 的口径（users.id 供业务、
+// accounts.id 与角色供审计）只写一次。会话口径交给适配层，作品域 Actor 只在
+// demoActor 一处组装——手拼的次数越多，「漏掉某一列」的那一处越晚被发现。
 func (h *Handler) lifecycleInput(w http.ResponseWriter, r *http.Request, slug string) (demo.LifecycleInput, bool) {
-	if h.demos == nil || h.identity == nil {
+	if h.demos == nil {
 		writeError(w, http.StatusServiceUnavailable, api.Unavailable, "服务暂时不可用")
 		return demo.LifecycleInput{}, false
 	}
-	account, err := h.identity.Me(r.Context(), readSessionCookie(r))
-	if err != nil {
-		h.writeIdentityError(w, err)
+	actor, ok := h.requireActor(r.Context(), w, r)
+	if !ok {
 		return demo.LifecycleInput{}, false
 	}
-	return demo.LifecycleInput{
-		Actor: demo.Actor{
-			AccountID: account.ID,
-			UserID:    account.UserID,
-			Role:      account.Role,
-		},
-		Slug: slug,
-	}, true
+	return demo.LifecycleInput{Actor: demoActor(actor), Slug: slug}, true
 }

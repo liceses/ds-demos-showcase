@@ -11,7 +11,6 @@ import (
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/demo"
-	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 )
 
 // 版本历史与回滚的传输层。
@@ -23,17 +22,16 @@ import (
 
 // ListDemoRevisions 处理 `GET /api/v1/demos/{slug}/revisions`。
 func (h *Handler) ListDemoRevisions(w http.ResponseWriter, r *http.Request, slug string) {
-	if h.identity == nil || h.queries == nil || h.demos == nil {
+	if h.queries == nil || h.demos == nil {
 		writeError(w, http.StatusServiceUnavailable, api.Unavailable, "服务暂不可用")
 		return
 	}
-	account, err := h.identity.Me(r.Context(), readSessionCookie(r))
-	if err != nil {
-		writeError(w, http.StatusUnauthorized, api.Unauthorized, "请先登录")
+	actor, ok := h.requireActor(r.Context(), w, r)
+	if !ok {
 		return
 	}
 
-	if !h.maySeeRevisions(r.Context(), slug, account) {
+	if !h.maySeeRevisions(r.Context(), slug, actor.Sub) {
 		// 与编辑同口径：不承认 slug 存在。审核员看得到别人的，作者看得到自己的。
 		writeError(w, http.StatusNotFound, api.NotFound, "作品不存在")
 		return
@@ -66,17 +64,16 @@ func (h *Handler) ListDemoRevisions(w http.ResponseWriter, r *http.Request, slug
 
 // RestoreDemoRevision 处理 `POST /api/v1/demos/{slug}/revisions/{revNo}/restore`。
 func (h *Handler) RestoreDemoRevision(w http.ResponseWriter, r *http.Request, slug string, revNo int) {
-	if h.identity == nil || h.demos == nil {
+	if h.demos == nil {
 		writeError(w, http.StatusServiceUnavailable, api.Unavailable, "服务暂不可用")
 		return
 	}
-	account, err := h.identity.Me(r.Context(), readSessionCookie(r))
-	if err != nil {
-		writeError(w, http.StatusUnauthorized, api.Unauthorized, "请先登录")
+	actor, ok := h.requireActor(r.Context(), w, r)
+	if !ok {
 		return
 	}
 
-	res, err := h.demos.Restore(r.Context(), slug, revNo, account.UserID)
+	res, err := h.demos.Restore(r.Context(), slug, revNo, actor.UserID)
 	if err != nil {
 		h.writeDemoError(w, err)
 		return
@@ -95,12 +92,12 @@ func (h *Handler) RestoreDemoRevision(w http.ResponseWriter, r *http.Request, sl
 // 与 preview 的 mayPreviewDraft 是同一件事的两种表达，但不合并：
 // 那边传进来的是 author_sub（它已经查到了行），这边只有 slug，得先查作品归属。
 // 合并的写法会变成「先查一遍归属再判」，两边各自调用一次反而更直白。
-func (h *Handler) maySeeRevisions(ctx context.Context, slug string, account identity.Account) bool {
+func (h *Handler) maySeeRevisions(ctx context.Context, slug, sub string) bool {
 	row, err := h.queries.GetDemoBySlug(ctx, slug)
 	if err != nil {
 		return false
 	}
-	if row.AuthorSub != "" && row.AuthorSub == account.Sub {
+	if row.AuthorSub != "" && row.AuthorSub == sub {
 		return true
 	}
 	// 权限这一段改走 Authorizer 的按 sub 检查（与端点鉴权同一个词 demo.PermReview）。
@@ -109,9 +106,9 @@ func (h *Handler) maySeeRevisions(ctx context.Context, slug string, account iden
 	if h.authorizer == nil {
 		return false
 	}
-	ok, err := h.authorizer.Check(ctx, account.Sub, demo.PermReview)
+	ok, err := h.authorizer.Check(ctx, sub, demo.PermReview)
 	if err != nil {
-		slog.Error("revisions: 查权限失败", "sub", account.Sub, "err", err)
+		slog.Error("revisions: 查权限失败", "sub", sub, "err", err)
 		return false
 	}
 	return ok

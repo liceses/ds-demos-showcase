@@ -28,6 +28,10 @@ var (
 	// 被封的人需要读到「你被封了」而不是「密码错误」，否则他会一直重试。
 	// 它只可能在密码校验通过之后出现，所以不构成账号枚举。
 	ErrAccountBanned = errors.New("identity: 账号已被封禁")
+	// ErrForbidden 是「知道你是谁，但你不行」。必须与 ErrUnauthorized 分开：
+	// 401 该去登录页，403 该提示无权——混成一个值，用户会在两个页面之间来回弹。
+	// 领域只给分类，中文文案由传输层在调用点传入。
+	ErrForbidden = errors.New("identity: forbidden")
 	// ErrVerificationSendFailed 是「账号建好了，但验证信没发出去」。
 	// 它不代表注册失败——账号是真的，用户可以到验证页重发。传输层据此在 201 响应里
 	// 带上 `verificationSent: false`，前端据此提示「信没发出去，去验证页重发」。

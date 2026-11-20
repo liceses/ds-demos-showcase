@@ -159,3 +159,17 @@ CI 必须自动拦截以下情况，不依赖人工 review：
 - 遇到任何不确定问题必须先 ask（不要自行假设）；review/合并不确定时同样先问。
 - 不得擅自新增依赖、改架构或改已定选型；变更先讨论并同步文档。
 - 收尾必须报告：改了哪些文件、跑了哪些检查、还有什么没验证。
+
+## Agent skills
+
+### Issue tracker
+
+Issues live as GitHub issues in `deepdemos/ds-demos-showcase` (fork: `liceses/ds-demos-showcase`), driven by the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary, label strings equal to role names. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.

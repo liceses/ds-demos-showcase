@@ -3,11 +3,9 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
-	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
 
@@ -23,21 +21,11 @@ import (
 // 与公开列表同一套可见性条件。历史里给一条点进去 404 的链接，比不显示更糟；
 // 但 demo_views 行不删——「看过」是事实，只是不该再引导人去点。
 func (h *Handler) ListMyHistory(w http.ResponseWriter, r *http.Request, params api.ListMyHistoryParams) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
 
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return
-		}
-		h.writeIdentityError(w, err)
+	actor, ok := h.requireActor(ctx, w, r)
+	if !ok {
 		return
 	}
 
@@ -48,7 +36,7 @@ func (h *Handler) ListMyHistory(w http.ResponseWriter, r *http.Request, params a
 
 	// 登录用户的 viewer_key 是 user:<accounts.id>（与评分、去重同一套口径），
 	// 所以这里不传 IP —— 传了也不会进这个键。
-	viewerKey := h.identity.ViewerKey(account.ID, "")
+	viewerKey := h.identity.ViewerKey(actor.AccountID, "")
 
 	total, err := h.queries.CountMyHistory(ctx, viewerKey)
 	if err != nil {

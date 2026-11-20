@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/api"
-	"github.com/deepdemos/ds-demos-showcase/backend/internal/domain/identity"
 	"github.com/deepdemos/ds-demos-showcase/backend/internal/store"
 )
 
@@ -29,20 +28,6 @@ const (
 	maxCollectionNameLen = 40
 	maxCollectionDescLen = 200
 )
-
-// requireSession 读会话。失败时已写好响应。
-func (h *Handler) requireSession(ctx context.Context, w http.ResponseWriter, r *http.Request) (identity.Account, bool) {
-	account, err := h.identity.Me(ctx, readSessionCookie(r))
-	if err != nil {
-		if errors.Is(err, identity.ErrUnauthorized) {
-			writeSessionRequired(w)
-			return account, false
-		}
-		h.writeIdentityError(w, err)
-		return account, false
-	}
-	return account, true
-}
 
 func collectionOf(row store.ListMyCollectionsRow) api.Collection {
 	return api.Collection{
@@ -71,17 +56,13 @@ func collectionOfGet(row store.GetMyCollectionRow) api.Collection {
 }
 
 func (h *Handler) ListMyCollections(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
-	rows, err := h.queries.ListMyCollections(ctx, account.ID)
+	rows, err := h.queries.ListMyCollections(ctx, actor.AccountID)
 	if err != nil {
 		unavailable(w, err)
 		return
@@ -94,13 +75,9 @@ func (h *Handler) ListMyCollections(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) CreateCollection(w http.ResponseWriter, r *http.Request) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
@@ -129,7 +106,7 @@ func (h *Handler) CreateCollection(w http.ResponseWriter, r *http.Request) {
 	}
 
 	created, err := h.queries.CreateCollection(ctx, store.CreateCollectionParams{
-		AccountID:   account.ID,
+		AccountID:   actor.AccountID,
 		Name:        name,
 		Description: description,
 		IsPublic:    isPublic,
@@ -142,7 +119,7 @@ func (h *Handler) CreateCollection(w http.ResponseWriter, r *http.Request) {
 		unavailable(w, err)
 		return
 	}
-	row, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: created, AccountID: account.ID})
+	row, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: created, AccountID: actor.AccountID})
 	if err != nil {
 		unavailable(w, err)
 		return
@@ -151,17 +128,13 @@ func (h *Handler) CreateCollection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) GetMyCollection(w http.ResponseWriter, r *http.Request, id int64) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
-	row, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: account.ID})
+	row, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: actor.AccountID})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, api.NotFound, "没有这个收藏夹")
@@ -174,13 +147,9 @@ func (h *Handler) GetMyCollection(w http.ResponseWriter, r *http.Request, id int
 }
 
 func (h *Handler) UpdateCollection(w http.ResponseWriter, r *http.Request, id int64) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
@@ -195,7 +164,7 @@ func (h *Handler) UpdateCollection(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 
-	current, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: account.ID})
+	current, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: actor.AccountID})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, api.NotFound, "没有这个收藏夹")
@@ -228,7 +197,7 @@ func (h *Handler) UpdateCollection(w http.ResponseWriter, r *http.Request, id in
 
 	if err := h.queries.UpdateCollection(ctx, store.UpdateCollectionParams{
 		ID:          id,
-		AccountID:   account.ID,
+		AccountID:   actor.AccountID,
 		Name:        name,
 		Description: description,
 		IsPublic:    isPublic,
@@ -240,7 +209,7 @@ func (h *Handler) UpdateCollection(w http.ResponseWriter, r *http.Request, id in
 		unavailable(w, err)
 		return
 	}
-	updated, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: account.ID})
+	updated, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: actor.AccountID})
 	if err != nil {
 		unavailable(w, err)
 		return
@@ -249,18 +218,14 @@ func (h *Handler) UpdateCollection(w http.ResponseWriter, r *http.Request, id in
 }
 
 func (h *Handler) DeleteCollection(w http.ResponseWriter, r *http.Request, id int64) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
 
-	current, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: account.ID})
+	current, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: actor.AccountID})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, api.NotFound, "没有这个收藏夹")
@@ -273,7 +238,7 @@ func (h *Handler) DeleteCollection(w http.ResponseWriter, r *http.Request, id in
 		writeError(w, http.StatusConflict, api.Conflict, "默认收藏夹不能删")
 		return
 	}
-	if _, err := h.queries.DeleteCollection(ctx, store.DeleteCollectionParams{ID: id, AccountID: account.ID}); err != nil {
+	if _, err := h.queries.DeleteCollection(ctx, store.DeleteCollectionParams{ID: id, AccountID: actor.AccountID}); err != nil {
 		unavailable(w, err)
 		return
 	}
@@ -281,17 +246,13 @@ func (h *Handler) DeleteCollection(w http.ResponseWriter, r *http.Request, id in
 }
 
 func (h *Handler) ListCollectionItems(w http.ResponseWriter, r *http.Request, id int64) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
-	if _, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: account.ID}); err != nil {
+	if _, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: actor.AccountID}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, api.NotFound, "没有这个收藏夹")
 			return
@@ -317,17 +278,13 @@ func (h *Handler) ListCollectionItems(w http.ResponseWriter, r *http.Request, id
 }
 
 func (h *Handler) AddCollectionItem(w http.ResponseWriter, r *http.Request, id int64, slug string) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
-	if _, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: account.ID}); err != nil {
+	if _, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: actor.AccountID}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, api.NotFound, "没有这个收藏夹")
 			return
@@ -359,17 +316,13 @@ func (h *Handler) AddCollectionItem(w http.ResponseWriter, r *http.Request, id i
 }
 
 func (h *Handler) RemoveCollectionItem(w http.ResponseWriter, r *http.Request, id int64, slug string) {
-	if h.identity == nil || h.queries == nil {
-		unavailable(w, errors.New("database not configured"))
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), queryTimeout)
 	defer cancel()
-	account, ok := h.requireSession(ctx, w, r)
+	actor, ok := h.requireActor(ctx, w, r)
 	if !ok {
 		return
 	}
-	if _, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: account.ID}); err != nil {
+	if _, err := h.queries.GetMyCollection(ctx, store.GetMyCollectionParams{ID: id, AccountID: actor.AccountID}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, api.NotFound, "没有这个收藏夹")
 			return
